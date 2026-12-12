@@ -1,0 +1,94 @@
+// Manual entry fallback. Same 19 measures as measures.tmdl.
+// For each block: Home > New measure, paste the line(s), press Enter. Then set Format and Home table as listed.
+// Create a table first for the measures: Home > Enter data > name it _Measures > Load (one empty column is fine; hide it).
+// Select each measure, Measure tools > Home table = _Measures, Format as shown, and type the Display folder in
+// Model view > Properties > Display folder.
+//
+// Display folder "1 Overview"
+
+Game count = COUNTROWS(games)
+// Format: Whole number, thousands separator (#,0)
+
+Total reviews = SUM(games[total_reviews])
+// Format: #,0
+
+Median price = MEDIAN(games[price])
+// Format: Currency, $ English (United States), 2 decimals
+
+Share free = DIVIDE(CALCULATE([Game count], games[price_band] = "Free"), [Game count])
+// Format: Percentage, 1 decimal
+
+Share invisible = DIVIDE(CALCULATE([Game count], games[is_invisible] = TRUE()), [Game count])
+// Format: Percentage, 1 decimal
+
+Successful games = CALCULATE([Game count], games[is_success] = TRUE())
+// Format: #,0
+
+// Display folder "2 Market over time"
+
+Median pct positive = MEDIAN(games[pct_positive])
+// pct_positive is blank for games with fewer than 10 reviews, so only games with 10+ reviews count.
+// Format: Percentage, 1 decimal
+
+Release multiple 2015 to 2025 =
+DIVIDE(
+    CALCULATE([Game count], REMOVEFILTERS(games), games[release_year] = 2025),
+    CALCULATE([Game count], REMOVEFILTERS(games), games[release_year] = 2015)
+)
+// Static: all games, 2005 to 2025. Ignores the slicer. Format: 0.00x (custom format string: 0.00\x)
+
+// Display folder "3 Genres and tags"
+
+Median owners = MEDIAN(games[owners_midpoint])
+// Format: #,0
+
+Median reviews = MEDIAN(games[total_reviews])
+// Format: #,0
+
+Median owners (10+ reviews) = CALCULATE(MEDIAN(games[owners_midpoint]), games[ki_population] = TRUE())
+// Format: #,0
+
+Median reviews (10+ reviews) = CALCULATE(MEDIAN(games[total_reviews]), games[ki_population] = TRUE())
+// Format: #,0
+
+// Display folder "4 Indie vs Studio"
+
+Share self-published =
+DIVIDE(
+    CALCULATE([Game count], games[is_self_published] = TRUE()),
+    COUNTA(games[is_self_published])
+)
+// Denominator: games with a non-blank is_self_published. Format: Percentage, 1 decimal
+
+Velocity month share = MEDIAN(review_velocity[month_share])
+// Median per-game share of the 12-month window reviews (step 4 normalised curve).
+// month_share is blank unless the game has 10+ reviews in its window. Format: Percentage, 1 decimal
+
+// Display folder "5 What predicts success"
+
+KI population games = CALCULATE([Game count], games[ki_population] = TRUE())
+// Format: #,0
+
+Success rate = DIVIDE([Successful games], [KI population games])
+// Format: Percentage, 1 decimal
+
+// Display folder "6 Long tail"
+
+Top 1% review share =
+VAR n = COUNTROWS(games)
+VAR k = CEILING(ROUND(n * 0.01, 9), 1)
+VAR topGames = TOPN(k, games, games[review_sort_key], DESC)
+RETURN
+    DIVIDE(SUMX(topGames, games[total_reviews]), SUM(games[total_reviews]))
+// Follows the slicer: top 1% of the games in the selected years, pooled. Format: Percentage, 1 decimal
+
+Top 10% review share =
+VAR n = COUNTROWS(games)
+VAR k = CEILING(ROUND(n * 0.10, 9), 1)
+VAR topGames = TOPN(k, games, games[review_sort_key], DESC)
+RETURN
+    DIVIDE(SUMX(topGames, games[total_reviews]), SUM(games[total_reviews]))
+// Format: Percentage, 1 decimal
+
+Gini (static) = 0.976
+// Literal from reports/05_key_numbers.md (all games, 2005 to 2025). Does not follow the slicer. Format: 0.000

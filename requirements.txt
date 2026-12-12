@@ -1,0 +1,6 @@
+duckdb>=1.1
+pandas>=2.2
+pyarrow>=17
+ijson>=3.3
+rapidfuzz>=3.9
+matplotlib>=3.8

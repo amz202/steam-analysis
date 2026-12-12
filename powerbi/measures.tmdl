@@ -1,0 +1,116 @@
+createOrReplace
+
+	table _Measures
+
+		column Dummy
+			dataType: int64
+			isHidden
+			summarizeBy: none
+			sourceColumn: Dummy
+
+		measure 'Game count' = COUNTROWS(games)
+			formatString: #,0
+			displayFolder: 1 Overview
+
+		measure 'Total reviews' = SUM(games[total_reviews])
+			formatString: #,0
+			displayFolder: 1 Overview
+
+		measure 'Median price' = MEDIAN(games[price])
+			formatString: \$#,0.00
+			displayFolder: 1 Overview
+
+		measure 'Share free' = DIVIDE(CALCULATE([Game count], games[price_band] = "Free"), [Game count])
+			formatString: 0.0%
+			displayFolder: 1 Overview
+
+		measure 'Share invisible' = DIVIDE(CALCULATE([Game count], games[is_invisible] = TRUE()), [Game count])
+			formatString: 0.0%
+			displayFolder: 1 Overview
+
+		measure 'Successful games' = CALCULATE([Game count], games[is_success] = TRUE())
+			formatString: #,0
+			displayFolder: 1 Overview
+
+		measure 'Median pct positive' = MEDIAN(games[pct_positive])
+			formatString: 0.0%
+			displayFolder: 2 Market over time
+
+		measure 'Release multiple 2015 to 2025' = ```
+				DIVIDE(
+				    CALCULATE([Game count], REMOVEFILTERS(games), games[release_year] = 2025),
+				    CALCULATE([Game count], REMOVEFILTERS(games), games[release_year] = 2015)
+				)
+				```
+			formatString: 0.00\x
+			displayFolder: 2 Market over time
+
+		measure 'Median owners' = MEDIAN(games[owners_midpoint])
+			formatString: #,0
+			displayFolder: 3 Genres and tags
+
+		measure 'Median reviews' = MEDIAN(games[total_reviews])
+			formatString: #,0
+			displayFolder: 3 Genres and tags
+
+		measure 'Median owners (10+ reviews)' = CALCULATE(MEDIAN(games[owners_midpoint]), games[ki_population] = TRUE())
+			formatString: #,0
+			displayFolder: 3 Genres and tags
+
+		measure 'Median reviews (10+ reviews)' = CALCULATE(MEDIAN(games[total_reviews]), games[ki_population] = TRUE())
+			formatString: #,0
+			displayFolder: 3 Genres and tags
+
+		measure 'Share self-published' = ```
+				DIVIDE(
+				    CALCULATE([Game count], games[is_self_published] = TRUE()),
+				    COUNTA(games[is_self_published])
+				)
+				```
+			formatString: 0.0%
+			displayFolder: 4 Indie vs Studio
+
+		measure 'Velocity month share' = MEDIAN(review_velocity[month_share])
+			formatString: 0.0%
+			displayFolder: 4 Indie vs Studio
+
+		measure 'KI population games' = CALCULATE([Game count], games[ki_population] = TRUE())
+			formatString: #,0
+			displayFolder: 5 What predicts success
+
+		measure 'Success rate' = DIVIDE([Successful games], [KI population games])
+			formatString: 0.0%
+			displayFolder: 5 What predicts success
+
+		measure 'Top 1% review share' = ```
+				VAR n = COUNTROWS(games)
+				VAR k = CEILING(ROUND(n * 0.01, 9), 1)
+				VAR topGames = TOPN(k, games, games[review_sort_key], DESC)
+				RETURN
+				    DIVIDE(SUMX(topGames, games[total_reviews]), SUM(games[total_reviews]))
+				```
+			formatString: 0.0%
+			displayFolder: 6 Long tail
+
+		measure 'Top 10% review share' = ```
+				VAR n = COUNTROWS(games)
+				VAR k = CEILING(ROUND(n * 0.10, 9), 1)
+				VAR topGames = TOPN(k, games, games[review_sort_key], DESC)
+				RETURN
+				    DIVIDE(SUMX(topGames, games[total_reviews]), SUM(games[total_reviews]))
+				```
+			formatString: 0.0%
+			displayFolder: 6 Long tail
+
+		measure 'Gini (static)' = 0.976
+			formatString: 0.000
+			displayFolder: 6 Long tail
+
+		partition _Measures = m
+			mode: import
+			source = ```
+					let
+					    Source = #table(type table [Dummy = Int64.Type], {})
+					in
+					    Source
+					```
