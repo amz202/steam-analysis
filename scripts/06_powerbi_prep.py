@@ -476,8 +476,8 @@ exp.p("release_era is not a Key Influencers explain-by field (owners are cumulat
 
 exp.h(2, "6. Genres and tags")
 gen = q(f"""
-    SELECT gg.genre, count(*) AS games, median(g.owners_midpoint) AS median_owners,
-           median(g.owners_midpoint) FILTER (WHERE g.ki_population) AS median_owners_10plus,
+    SELECT gg.genre, count(*) AS games,
+           median(g.total_reviews) FILTER (WHERE g.ki_population) AS median_reviews_10plus,
            100 * median(g.pct_positive) AS median_pct_positive_pct,
            100.0 * count(*) FILTER (WHERE g.is_success) / nullif(count(*) FILTER (WHERE g.ki_population), 0) AS success_rate_pct
     FROM p_game_genre gg JOIN p_games g USING (app_id) GROUP BY 1 ORDER BY games DESC, genre LIMIT {TOP_GENRES}""")

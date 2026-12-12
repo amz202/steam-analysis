@@ -57,15 +57,16 @@ PAGES = [
            metric="invisible"),
          V("card_success", "card", 1060, 108, 196, 120, "Successful games", "200,000+ owners, 80% positive",
            metric="success"),
-         V("line_releases", "line_releases", 20, 250, 620, 300, "Releases per year", "Games by release year"),
-         V("text_notes", "text", 660, 250, 600, 300, "Notes",
+         V("line_releases", "line_releases", 20, 250, 840, 450, "Releases per year", "Games by release year"),
+         V("text_notes", "text", 880, 250, 380, 150, "Notes",
            "Prices are USD at dataset collection time. Owners are estimated brackets. Review counts are a December "
            "2026 snapshot."),
      ]},
     {"key": "02_market_over_time", "name": "Market over time", "slicer": False,
      "title": "Market over time: how has the catalogue changed?",
      "takeaway": ("Releases grew from 2,497 in 2015 to 21,618 in 2025. The median share positive stayed between 0.74 and "
-                  "0.90, while the share of games with fewer than 10 reviews rose from 4.5% (2015) to 85.4% (2025)."),
+                  "0.90, while the share of games with fewer than 10 reviews rose from 4.5% (2015) to 85.4% (2025). Part of the rise "
+                  "in share invisible is an age effect: recent games have had less time to collect reviews."),
      "visuals": [
          V("card_multiple", "card", 20, 104, 300, 100, "Releases, 2025 divided by 2015", STATIC, metric="multiple"),
          V("col_releases", "col_releases", 20, 224, 610, 440, "Releases per year", "Games by release year"),
@@ -80,8 +81,8 @@ PAGES = [
      "visuals": [
          V("bar_genres", "bar_genres", 20, 160, 380, 540, "Top 15 genres by game count",
            "A game counts under each of its genres"),
-         V("matrix_genres", "matrix_genres", 420, 160, 480, 540, "Owners, share positive and success rate by genre",
-           f"Median owners, median share positive and success rate: {TEN_PLUS}"),
+         V("matrix_genres", "matrix_genres", 420, 160, 480, 540, "Reviews, share positive and success rate by genre",
+           f"Median reviews, median share positive and success rate: {TEN_PLUS}"),
          V("bar_tags", "bar_tags", 920, 160, 340, 540, "Top 20 tags by game count", "A game counts under each of its tags"),
      ]},
     {"key": "04_indie_vs_studio", "name": "Indie vs Studio", "slicer": True,
@@ -117,13 +118,14 @@ PAGES = [
                   "0.976. Part of the rise in concentration by release year is an age effect: newer games have had "
                   "less time to collect reviews."),
      "visuals": [
-         V("pareto", "pareto", 20, 160, 600, 540, "Cumulative share of reviews by game percentile", STATIC),
+         V("pareto", "pareto", 20, 160, 600, 540, "Cumulative share of reviews by game percentile",
+           f"Top 20% of games shown; {STATIC}"),
          V("card_top1", "card", 640, 160, 190, 104, "Top 1% of games, share of reviews", "selected release years",
            metric="top1"),
          V("card_top10", "card", 850, 160, 190, 104, "Top 10% of games, share of reviews", "selected release years",
            metric="top10"),
          V("card_gini", "card", 1060, 160, 190, 104, "Gini coefficient", STATIC, metric="gini"),
          V("line_top1", "line_top1", 640, 284, 620, 416, "Top 1% share of reviews by release year",
-           "Within each release year; newer games have had less time to collect reviews"),
+           "Within each release year, from 2014 (first year with 1,000+ releases); newer games have had less time to collect reviews"),
      ]},
 ]

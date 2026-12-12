@@ -36,6 +36,7 @@ CARD_FILL = "#F5F7FA"
 MIN_KI_GROUP = 200          # smallest group shown in the Key Influencers illustration
 KI_BARS = 14
 GINI_LITERAL = 0.976        # same literal as the Gini (static) measure
+TOP1_FIRST_YEAR = 2014      # first release year with 1,000+ releases (1,516 in 2014; 458 in 2013)
 
 plt.rcParams.update({"font.family": "DejaVu Sans", "axes.edgecolor": L.GRID, "axes.labelcolor": L.TEXT_MUTED,
                      "xtick.color": L.TEXT_MUTED, "ytick.color": L.TEXT_MUTED, "xtick.labelsize": 8,
@@ -88,7 +89,7 @@ by_year = q("""
 releases_2015 = int(by_year.loc[by_year.year == 2015, "releases"].iloc[0])
 releases_2025 = int(by_year.loc[by_year.year == 2025, "releases"].iloc[0])
 genres = q("""
-    SELECT gg.genre, count(*) AS games, median(g.owners_midpoint) FILTER (WHERE g.ki_population) AS median_owners,
+    SELECT gg.genre, count(*) AS games, median(g.total_reviews) FILTER (WHERE g.ki_population) AS median_reviews,
            median(g.pct_positive) AS median_pct_positive,
            count(*) FILTER (WHERE g.is_success)::DOUBLE / nullif(count(*) FILTER (WHERE g.ki_population), 0) AS success_rate
     FROM game_genre gg JOIN games g USING (app_id) GROUP BY 1 ORDER BY games DESC, genre LIMIT 15""")
@@ -299,7 +300,7 @@ def draw_bar_tags(fig, v):
 def draw_matrix(fig, v):
     x, y, w, h = v["rect"]
     top = header(fig, v["rect"], v["title"], v["sub"])
-    cols = [("Genre", x + 8, "left"), ("Games", x + 205, "right"), ("Median\nowners", x + 295, "right"),
+    cols = [("Genre", x + 8, "left"), ("Games", x + 205, "right"), ("Median\nreviews", x + 295, "right"),
             ("Median share\npositive", x + 392, "right"), ("Success\nrate", x + w - 10, "right")]
     for name, cx, ha in cols:
         put_text(fig, cx, top, name, size=8.5, weight="bold", color=L.TEXT_MUTED, ha=ha)
@@ -308,7 +309,7 @@ def draw_matrix(fig, v):
         ry = top + 36 + i * row_h
         fig.add_artist(plt.Line2D([fx(x + 8), fx(x + w - 8)], [fy(ry), fy(ry)], color=L.GRID, linewidth=0.8,
                                   transform=fig.transFigure))
-        cells = [r.genre, thousands(r.games), thousands(r.median_owners), f"{r.median_pct_positive * 100:.1f}%",
+        cells = [r.genre, thousands(r.games), thousands(r.median_reviews), f"{r.median_pct_positive * 100:.1f}%",
                  pct1(r.success_rate)]
         for (name, cx, ha), text in zip(cols, cells):
             put_text(fig, cx, ry + row_h / 2, text, size=8.5, ha=ha, va="center")
@@ -396,9 +397,10 @@ def draw_pareto(fig, v):
     row = pareto[pareto.game_permille == 10].iloc[0]
     ax.plot([row.game_percentile], [row.cum_review_share], "o", color=L.TEAL, markersize=8)
     ax.annotate(f"Top 1% of games hold {row.cum_review_share * 100:.1f}% of reviews",
-                (row.game_percentile, row.cum_review_share), xytext=(0.12, 0.62), fontsize=8.5, color=L.TEXT,
+                (row.game_percentile, row.cum_review_share), xytext=(0.05, 0.62), fontsize=8.5, color=L.TEXT,
                 arrowprops={"arrowstyle": "-", "color": L.GREY})
-    ax.set_xlim(0, 1)
+    ax.set_xlim(0, 0.2)
+    ax.set_xticks([0, 0.05, 0.10, 0.15, 0.20])
     ax.set_ylim(0, 1.02)
     pct_axis(ax, "x")
     pct_axis(ax, "y")
@@ -410,11 +412,13 @@ def draw_pareto(fig, v):
 def draw_line_top1(fig, v):
     top = header(fig, v["rect"], v["title"], v["sub"])
     ax = plot_axes(fig, v["rect"], top)
-    ax.plot(by_year.year, by_year.top1, color=L.NAVY, linewidth=2)
+    sel = by_year[by_year.year >= TOP1_FIRST_YEAR]   # first year with 1,000+ releases
+    ax.plot(sel.year, sel.top1, color=L.NAVY, linewidth=2)
     ax.set_ylim(0, 1)
     pct_axis(ax)
     ax.set_ylabel("Top 1% share of reviews")
-    year_axis(ax)
+    ax.set_xticks(range(TOP1_FIRST_YEAR, 2026, 2))
+    ax.set_xlabel("Release year")
     value_grid(ax)
 
 

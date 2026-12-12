@@ -1,6 +1,6 @@
 # Step 6: Power BI data package
 
-Generated 2026-12-12 22:17. Output folder: powerbi/data (output/ is untouched). Parquet is snappy-compressed; CSV is UTF-8, comma, ISO dates, TRUE/FALSE booleans, nulls empty.
+Generated 2026-12-12 22:31. Output folder: powerbi/data (output/ is untouched). Parquet is snappy-compressed; CSV is UTF-8, comma, ISO dates, TRUE/FALSE booleans, nulls empty.
 
 
 **Files written (sizes in MB)**

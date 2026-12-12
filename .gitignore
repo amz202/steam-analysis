@@ -1,7 +1,7 @@
-/CLAUDE.md
-/.claude/
-/.venv/
-.ideainterim/
+.venv/
+interim/
 .idea/
 __pycache__/
 *.pyc
+CLAUDE.md
+.claude/

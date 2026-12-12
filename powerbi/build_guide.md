@@ -150,8 +150,8 @@ No slicer on this page.
 | 4 | Card | [Share free] | Share free / of all games | 644 | 108 | 196 | 120 |
 | 5 | Card | [Share invisible] | Share invisible / fewer than 10 reviews | 852 | 108 | 196 | 120 |
 | 6 | Card | [Successful games] | Successful games / 200,000+ owners, 80% positive | 1060 | 108 | 196 | 120 |
-| 7 | Line chart | X-axis: games[release_year]; Y-axis: [Game count] | Releases per year / Games by release year | 20 | 250 | 620 | 300 |
-| 8 | Text box | free text | Notes / Prices are USD at dataset collection time. Owners are estimated brackets. Review counts are a December 2026 snapshot. | 660 | 250 | 600 | 300 |
+| 7 | Line chart | X-axis: games[release_year]; Y-axis: [Game count] | Releases per year / Games by release year | 20 | 250 | 840 | 450 |
+| 8 | Text box | free text | Notes / Prices are USD at dataset collection time. Owners are estimated brackets. Review counts are a December 2026 snapshot. | 880 | 250 | 380 | 150 |
 
 Steps: build card 1 (Visualizations > Card, tick [Game count] in `_Measures`), set title, size and position, then copy and
 paste it five times (Ctrl+C, Ctrl+V), change the field of each copy (drag a new measure onto the Fields well, remove the old)
@@ -166,7 +166,8 @@ Check: card values equal expected_values.md section 1. The line chart ends at 21
 Question: How has the catalogue changed since 2005?
 
 Takeaway (draft, edit): "Releases grew from 2,497 in 2015 to 21,618 in 2025. The median share positive stayed between 0.74
-and 0.90, while the share of games with fewer than 10 reviews rose from 4.5% (2015) to 85.4% (2025)."
+and 0.90, while the share of games with fewer than 10 reviews rose from 4.5% (2015) to 85.4% (2025). Part of the rise in share invisible is an age effect: recent games have had less time
+to collect reviews."
 
 No slicer on this page.
 
@@ -205,7 +206,7 @@ corner and choose Between). Format > General > Title: On, "Release year". Check 
 | # | visual | fields | title / subtitle | x | y | w | h |
 |---|---|---|---|---|---|---|---|
 | 1 | Clustered bar chart | Y-axis: game_genre[genre]; X-axis: [Game count] | Top 15 genres by game count / A game counts under each of its genres | 20 | 160 | 380 | 540 |
-| 2 | Matrix | Rows: game_genre[genre]; Values: [Game count], [Median owners (10+ reviews)], [Median pct positive], [Success rate] | Owners, share positive and success rate by genre / Median owners, median share positive and success rate: games with 10+ reviews | 420 | 160 | 480 | 540 |
+| 2 | Matrix | Rows: game_genre[genre]; Values: [Game count], [Median reviews (10+ reviews)], [Median pct positive], [Success rate] | Reviews, share positive and success rate by genre / Median reviews, median share positive and success rate: games with 10+ reviews | 420 | 160 | 480 | 540 |
 | 3 | Clustered bar chart | Y-axis: game_tag[tag]; X-axis: [Game count] | Top 20 tags by game count / A game counts under each of its tags | 920 | 160 | 340 | 540 |
 
 Visual 1: open the Filters pane (View > Filters, right side). Under "Filters on this visual" expand `genre`: Filter type Top N,
@@ -213,7 +214,7 @@ Show items: Top 15, By value: drag [Game count] into the box, click Apply filter
 > Game count; "..." > Sort descending. Data labels On (Format > Data labels). X-axis title "Games", Y-axis title off. Bars navy.
 
 Visual 2: same Top N filter on genre (Top 15 by [Game count]). Click the Game count column header to sort descending. Rename the
-value columns (double-click the field name in the Values well): Games, Median owners, Median share positive, Success rate.
+value columns (double-click the field name in the Values well): Games, Median reviews, Median share positive, Success rate.
 Format > Cell elements: no background colour, no data bars; Format > Grid: horizontal gridlines light grey. Matrix subtotals
 off (Format > Row subtotals: Off).
 
@@ -363,16 +364,22 @@ Slicer: pasted from page 3 (section 8).
 
 | # | visual | fields | title / subtitle | x | y | w | h |
 |---|---|---|---|---|---|---|---|
-| 1 | Line chart | X-axis: pareto_curve[game_percentile]; Y-axis: pareto_curve[cum_review_share] (Maximum) | Cumulative share of reviews by game percentile / all games, 2005 to 2025 | 20 | 160 | 600 | 540 |
+| 1 | Line chart | X-axis: pareto_curve[game_percentile]; Y-axis: pareto_curve[cum_review_share] (Maximum) | Cumulative share of reviews by game percentile / Top 20% of games shown; all games, 2005 to 2025 | 20 | 160 | 600 | 540 |
 | 2 | Card | [Top 1% review share] | Top 1% of games, share of reviews / selected release years | 640 | 160 | 190 | 104 |
 | 3 | Card | [Top 10% review share] | Top 10% of games, share of reviews / selected release years | 850 | 160 | 190 | 104 |
 | 4 | Card | [Gini (static)] | Gini coefficient / all games, 2005 to 2025 | 1060 | 160 | 190 | 104 |
-| 5 | Line chart | X-axis: games[release_year]; Y-axis: [Top 1% review share] | Top 1% share of reviews by release year / Within each release year; newer games have had less time to collect reviews | 640 | 284 | 620 | 416 |
+| 5 | Line chart | X-axis: games[release_year]; Y-axis: [Top 1% review share] | Top 1% share of reviews by release year / Within each release year, from 2014 (first year with 1,000+ releases); newer games have had less time to collect reviews | 640 | 284 | 620 | 416 |
 
 Visual 1: first select the columns pareto_curve[game_percentile] and pareto_curve[cum_review_share] in the Data pane and set
 Column tools > Format > Percentage, 0 decimals. Put game_percentile in X-axis, cum_review_share in Y-axis and change its
 aggregation to Maximum (click the arrow on the field in the well). Format > X axis > Type: Continuous (if the option is
-missing, use pareto_curve[game_permille] as the X-axis field with Type Categorical). Y axis range 0 to 1. Axis titles: X
+missing, use pareto_curve[game_permille] as the X-axis field with Type Categorical). Y axis range 0 to 1.
+X axis limited to 0 to 20% of games: Format visual > Visual > X axis > Range > Minimum 0, Maximum 0.2 (the field is
+stored as 0 to 1, so 20% is 0.2; type it with the decimal point). If Range is greyed out (axis Type is Categorical), use a
+visual-level filter instead: Filters on this visual > pareto_curve[game_permille] > Advanced filtering > "is less than or
+equal to" 200 > Apply filter. Set Format > X axis > Values > Display units None. If tick labels read 2%, 5%, 8% (rounded
+from 2.5% and 7.5%), set the Y/X axis label decimals to 1 or set the interval to 0.05 so the labels read 5%, 10%, 15%, 20%.
+Axis titles: X
 "Share of games, ranked from most to least reviewed", Y "Cumulative share of all reviews". Line navy, no markers. Optional:
 a text box "Top 1% of games hold 79.4% of reviews" near the steep part, and one teal marker at 1% (x 1%, y 79.4%) if time
 allows.
@@ -380,7 +387,9 @@ allows.
 Visuals 2 and 3 follow the slicer: they show the top 1% (10%) of the games in the selected years, pooled. With the full
 range (2005 to 2025) they show 79.4% and 97.5%.
 
-Visual 5: the slicer cuts the X range of years; the value for each year is always within that year. Y axis 0 to 1, axis
+Visual 5: start the axis at 2014, the first year with 1,000+ releases (1,516 in 2014, 458 in 2013). Filters on this visual >
+games[release_year] > Advanced filtering > "is greater than or equal to" 2014 > Apply filter. The slicer can cut the range
+further; the value for each year is always within that year. Y axis 0 to 1, axis
 titles X "Release year", Y "Top 1% share of reviews".
 
 Not changed by the slicer (labelled "all games, 2005 to 2025"): the Pareto curve and the Gini card. The Release multiple card

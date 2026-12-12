@@ -1,6 +1,6 @@
 # Power Query (M) code for every table
 
-Generated 2026-12-12 22:17 by scripts/06_powerbi_prep.py from the written files, so column names and types match the data exactly. Use one variant for all tables: Parquet (default) or CSV (fallback). The parameter DataFolder (Text) holds the folder, with no trailing backslash, for example D:\powerbi\data. Paste each block into a Blank Query (Advanced Editor) and name the query exactly as the table name in the heading.
+Generated 2026-12-12 22:31 by scripts/06_powerbi_prep.py from the written files, so column names and types match the data exactly. Use one variant for all tables: Parquet (default) or CSV (fallback). The parameter DataFolder (Text) holds the folder, with no trailing backslash, for example D:\powerbi\data. Paste each block into a Blank Query (Advanced Editor) and name the query exactly as the table name in the heading.
 
 Parameter DataFolder, as it appears in the Advanced Editor if created as a query instead of through Manage Parameters:
 

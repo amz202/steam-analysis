@@ -1,6 +1,6 @@
 # Expected values for the Power BI measures
 
-Generated 2026-12-12 22:17 by scripts/06_powerbi_prep.py from powerbi/data/*.parquet with DuckDB. Compare each Power BI value with the Display column (Power BI rounds with the measure format; the Raw column is the unrounded value). Percent columns ending in _pct are shown as percent numbers, so 4.460 means 4.460%.
+Generated 2026-12-12 22:31 by scripts/06_powerbi_prep.py from powerbi/data/*.parquet with DuckDB. Compare each Power BI value with the Display column (Power BI rounds with the measure format; the Raw column is the unrounded value). Percent columns ending in _pct are shown as percent numbers, so 4.460 means 4.460%.
 
 
 ## 1. No filters, every measure
@@ -131,23 +131,23 @@ release_era is not a Key Influencers explain-by field (owners are cumulative, th
 
 **Top 15 genres by game count (bar and matrix; a game counts under each of its genres)**
 
-| genre | games | median_owners | median_owners_10plus | median_pct_positive_pct | success_rate_pct |
-|---|---|---|---|---|---|
-| Indie | 80,457 | 10,000 | 10,000 | 81.818 | 4.864 |
-| Casual | 50,099 | 10,000 | 10,000 | 82.353 | 3.361 |
-| Action | 46,066 | 10,000 | 10,000 | 80 | 6.931 |
-| Adventure | 45,037 | 10,000 | 10,000 | 81.250 | 5.872 |
-| Simulation | 24,033 | 10,000 | 10,000 | 77.306 | 6.102 |
-| Strategy | 22,323 | 10,000 | 10,000 | 79.048 | 6.886 |
-| RPG | 20,948 | 10,000 | 10,000 | 80 | 7.357 |
-| Free To Play | 12,170 | 10,000 | 35,000 | 78.355 | 7.783 |
-| Early Access | 10,981 | 10,000 | 10,000 | 76.923 | 3.262 |
-| Sports | 4,859 | 10,000 | 10,000 | 77.495 | 4.367 |
-| Racing | 4,064 | 10,000 | 10,000 | 78.125 | 4.980 |
-| Massively Multiplayer | 2,513 | 10,000 | 35,000 | 66.667 | 6.371 |
-| Utilities | 1,076 | 10,000 | 10,000 | 75 | 4.762 |
-| Design & Illustration | 580 | 10,000 | 10,000 | 77.273 | 4.478 |
-| Animation & Modeling | 476 | 10,000 | 10,000 | 76.007 | 5.109 |
+| genre | games | median_reviews_10plus | median_pct_positive_pct | success_rate_pct |
+|---|---|---|---|---|
+| Indie | 80,457 | 53 | 81.818 | 4.864 |
+| Casual | 50,099 | 44 | 82.353 | 3.361 |
+| Action | 46,066 | 59 | 80 | 6.931 |
+| Adventure | 45,037 | 62 | 81.250 | 5.872 |
+| Simulation | 24,033 | 73 | 77.306 | 6.102 |
+| Strategy | 22,323 | 71 | 79.048 | 6.886 |
+| RPG | 20,948 | 93 | 80 | 7.357 |
+| Free To Play | 12,170 | 96 | 78.355 | 7.783 |
+| Early Access | 10,981 | 44 | 76.923 | 3.262 |
+| Sports | 4,859 | 53.500 | 77.495 | 4.367 |
+| Racing | 4,064 | 53 | 78.125 | 4.980 |
+| Massively Multiplayer | 2,513 | 141 | 66.667 | 6.371 |
+| Utilities | 1,076 | 45 | 75 | 4.762 |
+| Design & Illustration | 580 | 48 | 77.273 | 4.478 |
+| Animation & Modeling | 476 | 48.500 | 76.007 | 5.109 |
 
 
 **Top 20 tags by game count**
