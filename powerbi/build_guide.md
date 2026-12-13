@@ -1,39 +1,40 @@
 # Build guide: Steam dashboard in Power BI Desktop
 
 Assumes no Power BI knowledge. Work in order. Everything that needs thinking is already prepared: data, measures, theme,
-expected values. On the laptop you load, paste, place visuals and format them.
+expected values, takeaway texts. On the laptop you load, paste, place visuals and format them.
 
-Open these files next to Power BI: this guide, `model_setup.md`, `m_queries.md`, `expected_values.md`. The mockups in
-`mockups/` show what each page should look like.
+Open these files next to Power BI: this guide, `model_setup.md`, `m_queries.md`, `expected_values.md`, `takeaways.md`.
+The mockups in `mockups/` show what each page should look like (1280 x 720).
 
 ## 0. Time budget (180 minutes)
 
 | section | minutes |
 |---|---|
 | 1 Install check, 2 theme | 10 |
-| 3 Load data (parameter, 6 tables) | 20 |
+| 3 Load data (parameter, 7 tables) | 22 |
 | 4 Relationships and model settings | 15 |
 | 5 Paste measures, 6 verify against expected values | 20 |
 | 7.1 Overview | 10 |
-| 7.2 Market over time | 12 |
-| 7.3 Genres and tags (includes the slicer) | 20 |
+| 7.2 Market over time (includes 8 bucket colours by hand) | 15 |
+| 7.3 Genres and tags (includes the slicer) | 18 |
 | 7.4 Indie vs Studio | 25 |
-| 7.5 What predicts success | 20 |
-| 7.6 Long tail | 15 |
+| 7.5 What predicts success | 14 |
+| 7.6 Long tail | 12 |
 | 8 Sync the slicer | 8 |
 | 9 Final check and save | 5 |
-| Total | 180 |
+| Total | 174 |
 
-Time left over (the laptop session is 3 to 4 hours): polish, extra checks, export of page images. If a section runs
-over, skip optional items marked "optional" and move on; the page order is the priority order.
+Six minutes are spare. Time left over (the laptop session is 3 to 4 hours): polish, extra checks, export of page images.
+If a section runs over, skip optional items marked "optional" and move on; the page order is the priority order.
 
 Rules used on every page (decided):
 
 - One main colour (navy #1F3A5F) for all bars, lines and columns. Grey (#9AA0A6) for the comparison series. Teal
-  (#3F8F8A) only to highlight one bar or one point. No other colours.
+  (#3F8F8A) only to highlight one bar. No other colours, except the 8-step navy ramp of the review buckets (section 7.2).
+- About two charts per page (three where needed), a different chart type for each, at most four cards per page.
 - A visual that uses a (10+ reviews) measure says "games with 10+ reviews" in its title or subtitle.
-- A visual the slicer cannot change says "all games, 2005 to 2025" in its title or subtitle.
-- The title and subtitle texts below are exact. Type them as written.
+- A visual the slicer cannot change says "all games, 2005 to 2025" in its title or subtitle (pages with a slicer).
+- The title and subtitle texts below are exact. Type them as written. The takeaway texts are in `takeaways.md`.
 
 ## 1. Install check (3 min)
 
@@ -41,8 +42,9 @@ Rules used on every page (decided):
 2. Needed: the TMDL view (left bar, a `{ }`-like icon, below Model view). If it is missing: File > Options and settings
    > Options > Preview features > tick "TMDL view" > OK > restart Power BI. If it is still missing, skip it and use
    `measures.dax` (section 5, option B).
-3. Needed: the visuals Card, Clustered column chart, Clustered bar chart, Line chart, Matrix, Slicer, Key influencers.
-   All are in the Visualizations pane by default.
+3. Needed: the visuals Card, Funnel, Clustered column chart, Line and clustered column chart, 100% stacked column chart,
+   Clustered bar chart, Line chart, Scatter chart, Table, Slicer, Key influencers. All are in the Visualizations pane by
+   default.
 4. Windows display scaling can make the canvas look different; sizes in this guide are canvas pixels, not screen pixels.
 
 ## 2. Import the theme (2 min)
@@ -55,23 +57,26 @@ Rules used on every page (decided):
 4. Page size: View > Page view stays "Fit to page". Format the page (click empty canvas > Format > Canvas settings): Type
    16:9, so the canvas is 1280 x 720. Keep it for every page.
 
-## 3. Load the data (20 min)
+## 3. Load the data (22 min)
 
 Follow `model_setup.md` sections A to D: options, the parameter DataFolder, one Blank Query per table with the code from
-`m_queries.md`, Close & Apply. Default is Parquet; use CSV if Parquet gives an error.
+`m_queries.md`, Close & Apply. Default is Parquet; use CSV if Parquet gives an error. Seven tables are loaded:
+games, game_genre, game_tag, review_velocity, calendar, funnel_stage, indie_group. Do not load pareto_curve (the Pareto
+visual was removed in the redesign; the file stays in the folder), rec_summary or long_tail.
 
-Check: the Data pane (right side) lists games, game_genre, game_tag, review_velocity, calendar, pareto_curve. Open Table view
-(second icon on the left) and check the row counts at the bottom: games 114,003, game_genre 328,415, game_tag 1,178,643,
-review_velocity 362,832, calendar 7,670, pareto_curve 1,001.
+Check: the Data pane (right side) lists the seven tables. Open Table view (second icon on the left) and check the row
+counts at the bottom: games 114,003, game_genre 328,415, game_tag 1,178,643, review_velocity 362,832, calendar 7,670,
+funnel_stage 3, indie_group 196,622.
 
 ## 4. Relationships and model settings (15 min)
 
-Follow `model_setup.md` sections E to J: four relationships (two of them with cross-filter direction Both), mark the
-calendar as date table, sort-by-column, "Don't summarize", hide helper columns, check data types. pareto_curve stays
-without any relationship.
+Follow `model_setup.md` sections E to J: five relationships (three of them with cross-filter direction Both: game_genre,
+game_tag, indie_group), mark the calendar as date table, sort-by-column (now including review_bucket by
+review_bucket_sort), "Don't summarize", hide helper columns, check data types. funnel_stage stays without any
+relationship.
 
-Check in Model view: games sits in the middle with lines to calendar, review_velocity, game_genre and game_tag;
-pareto_curve is alone.
+Check in Model view: games sits in the middle with lines to calendar, review_velocity, game_genre, game_tag and
+indie_group; funnel_stage is alone.
 
 ## 5. Paste the measures (10 min)
 
@@ -80,9 +85,10 @@ pareto_curve is alone.
 1. Click the TMDL view icon (left bar).
 2. Open `measures.tmdl` in Notepad, select all, copy.
 3. In the TMDL view: Ctrl+A in the script pane, paste, click Apply (top left, or Ctrl+Enter).
-4. Expected: the table `_Measures` with 19 measures appears in the Data pane with a calculator icon. If an error appears
+4. Expected: the table `_Measures` with 18 measures appears in the Data pane with a calculator icon. If an error appears
    ("Unexpected token", "Cannot find table"), read the line number, fix the obvious indentation (TMDL uses tabs) or use
-   option B. A "table games not found" error means a table is named differently: the six table names must be exact.
+   option B. A "table games not found" error means a table is named differently: the seven table names must be exact
+   (the measures use games, review_velocity and funnel_stage).
 5. Back in Report view: the measures sit in display folders "1 Overview" to "6 Long tail".
 
 ### Option B: manual entry (measures.dax)
@@ -91,20 +97,24 @@ pareto_curve is alone.
 2. For every block in `measures.dax`: Home > New measure, paste the DAX, Enter. Set Measure tools > Home table `_Measures`,
    the Format and (Model view > Properties) the Display folder as given in the comments.
 
-Measures (19): Game count, Total reviews, Median price, Share free, Share invisible, Successful games, Median pct positive,
-Release multiple 2015 to 2025, Median owners, Median reviews, Median owners (10+ reviews), Median reviews (10+ reviews),
-Share self-published, Velocity month share, KI population games, Success rate, Top 1% review share, Top 10% review share,
-Gini (static).
+Measures (18): Game count, Total reviews, Share invisible, Successful games, Funnel value, Release multiple 2015 to 2025,
+Success rate (500+ games), Share self-published, Success rate gap (pp), Median reviews (10+ reviews), Cumulative month
+share, KI population games, Success rate, Top 1% review share, Top 10% review share, Gini (static), Share of games
+(bucket), Share of reviews (bucket).
+
+Removed in the redesign (do not create): Median price, Share free, Median pct positive, Median owners, Median reviews,
+Median owners (10+ reviews), Velocity month share.
 
 ## 6. Verify against expected values (10 min)
 
 1. Add a page named `Check` (the + at the bottom). Add a Table visual (Visualizations > Table).
-2. In the Data pane, expand `_Measures` and tick all 19 measures: they go into Columns/Values and the table shows one row.
+2. In the Data pane, expand `_Measures` and tick all 18 measures: they go into Values and the table shows one row.
 3. Compare each value with `expected_values.md`, section 1 "No filters, every measure" (Display column). Examples:
-   Game count 114,003; Total reviews 145,319,802; Median price $2.99; Share free 15.8%; Share invisible 50.5%;
-   Successful games 3,320; Success rate 5.9%; Release multiple 8.66x; Gini 0.976; Top 1% review share 79.4%;
-   Top 10% review share 97.5%.
-4. Velocity month share shows the median over all months together, not a month curve; it is checked in section 7.4.
+   Game count 114,003; Total reviews 145,319,802; Share invisible 50.5%; Successful games 3,320; Success rate 5.9%;
+   Success rate gap (pp) 4.7 pp; Release multiple 8.66x; Gini 0.976; Top 1% review share 79.4%; Top 10% review share 97.5%.
+4. Funnel value is blank in this table (no stage on the axis); it is checked in section 7.1. Cumulative month share shows
+   the median over all game-months here, not a month curve; it is checked in section 7.4. Share of games (bucket) and
+   Share of reviews (bucket) show 100% here (no bucket on the axis); they are checked in section 7.6.
 5. All values equal: continue. A mismatch: see Troubleshooting before building pages (a wrong model gives wrong visuals).
 6. Keep this page until the end, then delete it or hide it (right-click the page tab > Hide page).
 
@@ -112,12 +122,12 @@ Gini (static).
 
 How to place a visual: click it, then Format visual (paint roller) > General > Properties: Size (Width, Height) and
 Position (Horizontal, Vertical). Position is the pixel distance from the top-left corner of the canvas. The tables
-below give x (Horizontal), y (Vertical), width, height.
+below give x (Horizontal), y (Vertical), width, height. The grid is 1280 x 720 with 20 px margins and 20 px gutters.
 
 How to set a title: Format visual > General > Title: On, Text = the given title. Subtitle: General > Title > Subtitle: On,
 text as given. If there is no Subtitle option in your version, append the subtitle to the title after a line break.
 
-Page title and takeaway on every page: Insert > Text box, two of them.
+Page title and takeaway on every page: Insert > Text box, two of them. The takeaway text is in `takeaways.md`.
 
 | text box | x | y | width | height | format |
 |---|---|---|---|---|---|
@@ -127,8 +137,12 @@ Page title and takeaway on every page: Insert > Text box, two of them.
 Rename each page: right-click the tab > Rename.
 
 Common visual formatting (the theme sets it; check once): no border, no shadow, white background, light grey gridlines,
-Segoe UI. Card titles are 10 pt, all other visual titles 12 pt. For cards, the background is light grey #F5F7FA (theme); turn off the category label or "Label" under the value,
-because the title carries the name.
+Segoe UI. Card titles are 10 pt, all other visual titles 12 pt. For cards, the background is light grey #F5F7FA (theme);
+turn off the category label or "Label" under the value, because the title carries the name.
+
+Where a chart shows data labels, turn the value axis off (Format > Y axis, or X axis for bars: toggle Off) and gridlines
+off, so the labels carry the values. Where a value axis stays (combo, 100% stacked, lines, scatter), gridlines are light
+grey.
 
 Clicking an element in one visual filters or highlights the others on the page. That is normal; click empty space to
 clear. Do not use it while checking values.
@@ -137,61 +151,88 @@ clear. Do not use it while checking values.
 
 Question: How large is the Steam catalogue and how much of it is visible?
 
-Takeaway (draft, edit): "114,003 games released 2005 to 2025 hold 145,319,802 reviews. The median price is $2.99, 15.8%
-of games are free and 50.5% have fewer than 10 reviews. 3,320 games meet the success definition."
-
-No slicer on this page.
-
-| # | visual | field | title / subtitle | x | y | w | h |
-|---|---|---|---|---|---|---|---|
-| 1 | Card | [Game count] | Games / released 2005 to 2025 | 20 | 108 | 196 | 120 |
-| 2 | Card | [Total reviews] | Total reviews / positive and negative | 228 | 108 | 196 | 120 |
-| 3 | Card | [Median price] | Median price / USD at collection time | 436 | 108 | 196 | 120 |
-| 4 | Card | [Share free] | Share free / of all games | 644 | 108 | 196 | 120 |
-| 5 | Card | [Share invisible] | Share invisible / fewer than 10 reviews | 852 | 108 | 196 | 120 |
-| 6 | Card | [Successful games] | Successful games / 200,000+ owners, 80% positive | 1060 | 108 | 196 | 120 |
-| 7 | Line chart | X-axis: games[release_year]; Y-axis: [Game count] | Releases per year / Games by release year | 20 | 250 | 840 | 450 |
-| 8 | Text box | free text | Notes / Prices are USD at dataset collection time. Owners are estimated brackets. Review counts are a December 2026 snapshot. | 880 | 250 | 380 | 150 |
-
-Steps: build card 1 (Visualizations > Card, tick [Game count] in `_Measures`), set title, size and position, then copy and
-paste it five times (Ctrl+C, Ctrl+V), change the field of each copy (drag a new measure onto the Fields well, remove the old)
-and the title. For the line chart: X-axis = games[release_year] (not the date hierarchy: the field has no hierarchy), Y-axis =
-[Game count]. Format > X axis > Type: Categorical; turn on both axis titles: X "Release year", Y "Games released". Line
-colour navy (theme). No legend.
-
-Check: card values equal expected_values.md section 1. The line chart ends at 21,618 in 2025.
-
-### 7.2 Page "Market over time" (12 min)
-
-Question: How has the catalogue changed since 2005?
-
-Takeaway (draft, edit): "Releases grew from 2,497 in 2015 to 21,618 in 2025. The median share positive stayed between 0.74
-and 0.90, while the share of games with fewer than 10 reviews rose from 4.5% (2015) to 85.4% (2025). Part of the rise in share invisible is an age effect: recent games have had less time
-to collect reviews."
-
-No slicer on this page.
+Takeaway: `takeaways.md`, Overview. No slicer on this page.
 
 | # | visual | fields | title / subtitle | x | y | w | h |
 |---|---|---|---|---|---|---|---|
-| 1 | Card | [Release multiple 2015 to 2025] | Releases, 2025 divided by 2015 / all games, 2005 to 2025 | 20 | 104 | 300 | 100 |
-| 2 | Clustered column chart | X-axis: games[release_year]; Y-axis: [Game count] | Releases per year / Games by release year | 20 | 224 | 610 | 440 |
-| 3 | Line chart | X-axis: games[release_year]; Y-axis: [Median pct positive], [Share invisible] | Median share positive and share invisible by release year / Median share positive: games with 10+ reviews. Share invisible: games with fewer than 10 reviews. | 650 | 224 | 610 | 440 |
+| 1 | Card | [Game count] | Games / released 2005 to 2025 | 20 | 108 | 295 | 96 |
+| 2 | Card | [Total reviews] | Total reviews / positive and negative | 335 | 108 | 295 | 96 |
+| 3 | Card | [Share invisible] | Share invisible / fewer than 10 reviews | 650 | 108 | 295 | 96 |
+| 4 | Card | [Successful games] | Successful games / 200,000+ owners, 80% positive | 965 | 108 | 295 | 96 |
+| 5 | Funnel | Category: funnel_stage[stage]; Values: [Funnel value] | From all games to successful games / All games, 2005 to 2025. Success = 200,000+ owners and 80% positive, among games with 10+ reviews | 20 | 224 | 610 | 440 |
+| 6 | Clustered column chart | X-axis: games[price_band]; Y-axis: [Game count] | Games by price band / Number of games in each price band, USD at collection time | 650 | 224 | 610 | 440 |
+| 7 | Text box | free text | (no title) Prices are USD at dataset collection time. Owners are estimated brackets. Review counts are a December 2026 snapshot. | 20 | 676 | 1240 | 24 |
 
-Formatting visual 3: Y-axis range Minimum 0, Maximum 1 (Format > Y axis > Range), display units None; legend on, top;
-colours: Format > Lines (or Colors) > Series > "Median pct positive" navy #1F3A5F, "Share invisible" grey #9AA0A6.
-Axis titles: X "Release year", Y "Share of games". Visual 2: X axis Type Categorical, axis titles X "Release year",
-Y "Games released", data labels off, bars navy.
+Cards: build card 1 (Visualizations > Card, tick [Game count] in `_Measures`), set title, size and position, then copy and
+paste it three times (Ctrl+C, Ctrl+V), change the field of each copy (drag a new measure onto the Fields well, remove the
+old one) and the title.
 
-Check: 2015 releases 2,497; 2025: 21,618 and share invisible 85.4%; card shows 8.66x. The slicer cannot change the card
-(it is static); its subtitle says so.
+Funnel: Visualizations > Funnel. Category = funnel_stage[stage], Values = [Funnel value]. The three stages appear in
+value order (All games, Games with 10+ reviews, Successful games). Format > Data labels On, Label contents "Data value,
+percent of first" (if the option is named differently, choose the one showing both the value and a percentage of the
+first stage). Colour navy (theme). Legend off. funnel_stage has no relationship to games: that is correct, the measure
+[Funnel value] picks the count for each stage.
 
-### 7.3 Page "Genres and tags" (20 min)
+Price band column: Sort axis > price_band ascending (Free first, $40+ last; this relies on Sort by column, model_setup.md
+section G). Format > Data labels On. Format > Y axis Off, gridlines Off. X-axis title "Price band (USD)", Y-axis title off.
+Bars navy.
 
-Question: Which genres and tags dominate, and which succeed?
+Text box 7: Segoe UI 9, grey #6B7280, no fill.
 
-Takeaway (draft, edit): "Indie (80,457 games), Casual (50,099) and Action (46,066) are the largest genres. Among games with
-10+ reviews, success rates in the top 15 genres range from 3.3% (Early Access) to 7.8% (Free To Play). Singleplayer is
-the most common tag (44.1% of games)."
+Check (`expected_values.md` sections 1, 1b and 4): cards 114,003; 145,319,802; 50.5%; 3,320. Funnel 114,003, 56,427 (49.5%
+of first stage), 3,320 (2.9%). Price band counts in section 4 (games column).
+
+### 7.2 Page "Market over time" (15 min)
+
+Question: How has the catalogue changed since 2005?
+
+Takeaway: `takeaways.md`, Market over time. No slicer on this page.
+
+| # | visual | fields | title / subtitle | x | y | w | h |
+|---|---|---|---|---|---|---|---|
+| 1 | Card | [Release multiple 2015 to 2025] | Releases, 2025 divided by 2015 / all games, 2005 to 2025 | 20 | 108 | 300 | 96 |
+| 2 | Line and clustered column chart | X-axis: games[release_year]; Column y-axis: [Game count]; Line y-axis: [Share invisible] | Releases per year and share invisible / Columns: games released. Line: share of games with fewer than 10 reviews (right axis) | 20 | 224 | 610 | 476 |
+| 3 | 100% stacked column chart | X-axis: games[release_year]; Y-axis: [Game count]; Legend: games[review_bucket] | Games by number of reviews, per release year / Share of each year's games by total reviews received | 650 | 224 | 610 | 476 |
+
+Visual 2: X-axis games[release_year], Type Categorical. Column y-axis [Game count], Line y-axis [Share invisible]; the line
+goes to the secondary axis automatically. Format: columns navy, the line grey #9AA0A6 (Format > Lines > Colors). Secondary
+Y axis range Minimum 0, Maximum 1, percent. Primary Y axis: gridlines light grey, Display units None. Legend on, top. Axis
+titles: X "Release year", left Y "Games released", right Y "Share invisible". Data labels off (optional: label 2015 and 2025
+only via Format > Data labels > Apply settings to > Series).
+
+Visual 3: X-axis games[release_year] (Categorical), Y-axis [Game count] (100% stacked, so the axis shows 0 to 100%), Legend
+games[review_bucket]. Sort the legend order by the sort column (done by model_setup.md section G; the legend must read 0,
+1-9, 10-99, 100-999, 1k-9.9k, 10k-99.9k, 100k-999k, 1M+). Legend position top. Y axis percent, gridlines light grey, data
+labels off. X-axis title "Release year", Y-axis title "Share of games in the year".
+
+Bucket colours (set by hand, theme.json does not contain this ramp because it would change the default colours of every
+other chart): Format > Columns (or Colors) > Show all > one colour per legend value. Click the colour box, "Custom
+colour", type the hex code.
+
+| legend value | colour |
+|---|---|
+| 0 | #C5CEDA |
+| 1-9 | #ADB9C8 |
+| 10-99 | #96A4B7 |
+| 100-999 | #7E8FA5 |
+| 1k-9.9k | #667994 |
+| 10k-99.9k | #4E6482 |
+| 100k-999k | #374F71 |
+| 1M+ | #1F3A5F |
+
+The ramp runs from light (no reviews) to dark (1M+ reviews) in equal RGB steps. Optional: Format > Columns > "Border" white,
+1 px, if your version has it, so neighbouring segments separate cleanly.
+
+Check (`expected_values.md` sections 1, 1c and 7): card 8.66x. 2015: 2,497 releases and 4.5% invisible; 2025: 21,618
+releases and 85.4% invisible. The 1M+ segment is almost invisible (12 games in total, decided to keep it as its own
+bucket). The segment shares per year are in section 7 (table "100% stacked column"); the all-games
+bucket counts are in section 1c. The slicer cannot change anything on this page (there is none), and the card is static.
+
+### 7.3 Page "Genres and tags" (18 min)
+
+Question: Which genres and tags succeed?
+
+Takeaway: `takeaways.md`, Genres and tags. No cards on this page.
 
 First build the release-year slicer here (it is copied to three other pages later):
 
@@ -205,23 +246,33 @@ corner and choose Between). Format > General > Title: On, "Release year". Check 
 
 | # | visual | fields | title / subtitle | x | y | w | h |
 |---|---|---|---|---|---|---|---|
-| 1 | Clustered bar chart | Y-axis: game_genre[genre]; X-axis: [Game count] | Top 15 genres by game count / A game counts under each of its genres | 20 | 160 | 380 | 540 |
-| 2 | Matrix | Rows: game_genre[genre]; Values: [Game count], [Median reviews (10+ reviews)], [Median pct positive], [Success rate] | Reviews, share positive and success rate by genre / Median reviews, median share positive and success rate: games with 10+ reviews | 420 | 160 | 480 | 540 |
-| 3 | Clustered bar chart | Y-axis: game_tag[tag]; X-axis: [Game count] | Top 20 tags by game count / A game counts under each of its tags | 920 | 160 | 340 | 540 |
+| 1 | Scatter chart | Values: game_genre[genre]; X-axis: [Game count]; Y-axis: [Success rate] | Genre size and success rate / Top 15 genres by game count; success rate among games with 10+ reviews; x axis on a log scale | 20 | 160 | 700 | 540 |
+| 2 | Clustered bar chart | Y-axis: game_tag[tag]; X-axis: [Success rate (500+ games)]; Tooltips: [KI population games], [Game count] | Top 15 tags by success rate / Tags with 500+ games with 10+ reviews, opinion tags excluded; success rate among games with 10+ reviews | 740 | 160 | 520 | 540 |
 
-Visual 1: open the Filters pane (View > Filters, right side). Under "Filters on this visual" expand `genre`: Filter type Top N,
-Show items: Top 15, By value: drag [Game count] into the box, click Apply filter. Sort: the "..." menu of the visual > Sort axis
-> Game count; "..." > Sort descending. Data labels On (Format > Data labels). X-axis title "Games", Y-axis title off. Bars navy.
+Visual 1 (scatter): drag game_genre[genre] into Values (not into Legend), [Game count] into X-axis, [Success rate] into
+Y-axis. No Size, no Legend. Filters pane > Filters on this visual > genre: Filter type Top N, Show items Top 15, By value
+[Game count] (drag the measure into the box), Apply filter. Format: X axis > Scale type Log (if the option is missing the
+axis is Categorical: re-check that [Game count] is in X-axis and is a measure), Y axis percent, 1 decimal; Category labels
+On (Format > Category labels), font 9, colour dark grey; markers navy, size 8 (Format > Markers). Gridlines light grey on
+both axes. Axis titles: X "Games (log scale)", Y "Success rate". If two labels overlap, drag nothing: reduce the label
+font to 8 or the marker size to 6; the mockup shows the intended result.
 
-Visual 2: same Top N filter on genre (Top 15 by [Game count]). Click the Game count column header to sort descending. Rename the
-value columns (double-click the field name in the Values well): Games, Median reviews, Median share positive, Success rate.
-Format > Cell elements: no background colour, no data bars; Format > Grid: horizontal gridlines light grey. Matrix subtotals
-off (Format > Row subtotals: Off).
+Visual 2 (tag bar): Filters on this visual > tag: Filter type Top N, Show items Top 15, By value [Success rate (500+
+games)], Apply filter. The measure is blank for tags with fewer than 500 games with 10+ reviews and for opinion tags
+(game_tag[is_opinion_tag] = True), so neither reaches the top 15; no extra filter on is_opinion_tag is needed. Opinion tags
+are evaluative tags that players apply to games that already succeeded (reverse causality): Classic, Great Soundtrack,
+Beautiful, Replay Value, Funny, Memes, Addictive, Cult Classic, Epic, Masterpiece (the flag is built in the data, not in
+Power BI). Moddable stays on the bar but partly reflects popularity, since mod communities form around successful games.
+Sort: "..." > Sort axis > Success rate (500+ games) > Sort descending. Data labels On (percent, 1 decimal); X axis and
+gridlines off; Y-axis title off. Bars navy. Tooltips: the two measures in the Tooltips well show on hover (the number the
+500 threshold uses, [KI population games], and all games with the tag, [Game count]).
 
-Visual 3: Top N filter on tag: Top 20 by [Game count]. Sort descending by Game count. Data labels On. Bars navy.
-
-Check against `expected_values.md` section 6: Indie 80,457, Casual 50,099, Action 46,066; Singleplayer 50,288. A genre
-bar sum exceeds 114,003 because a game counts under each genre; this is by design.
+Check (`expected_values.md` section 6): the 15 genres with games and success rate (for example Indie 80,457 and 4.9%,
+Free To Play 12,170 and 7.8%, Early Access 10,981 and 3.3%); the tag list with its 15 tags and rates, in the same order (opinion tags excluded; the excluded tags and their old ranks are
+listed below it in section 6).
+A game counts under each of its genres and tags; this is by design. If the tag bar shows 16 bars, rank 15 and rank 16
+tie (expected_values.md notes it). With the slicer set to a narrow range the tag list changes, because the 500-game
+threshold is evaluated inside the selected years.
 
 If a genre or tag shows the same value for every row (e.g. 114,003), the relationship direction is Single: set it to Both
 (model_setup.md, section E).
@@ -230,104 +281,72 @@ If a genre or tag shows the same value for every row (e.g. 114,003), the relatio
 
 Question: Do self-published games perform differently from the rest?
 
-Takeaway (draft, edit): "76.0% of games with a value are self-published. Among games with 10+ reviews, median owners are
-10,000 (self-published) against 35,000 (not), and the success rate is 4.5% against 9.2%. Under the Indie tag the success
-rate is 5.0% against 7.2%. Month 0 holds a median 38.2% (self-published) and 39.4% (not) of first-year reviews."
+Takeaway: `takeaways.md`, Indie vs Studio.
 
 Slicer: paste the slicer from page 3 later (section 8), position x 20, y 98, w 420, h 52.
 
-Block headings (two text boxes, Segoe UI Semibold 11, dark grey):
+| # | visual | fields | title / subtitle | x | y | w | h |
+|---|---|---|---|---|---|---|---|
+| 1 | Card | [Share self-published] | Share self-published / of games with a value | 20 | 160 | 300 | 96 |
+| 2 | Card | [Success rate gap (pp)] | Success rate gap: not self-published minus self-published / percentage points, games with 10+ reviews | 340 | 160 | 300 | 96 |
+| 3 | Clustered column chart | X-axis: indie_group[definition]; Legend: indie_group[group_label]; Y-axis: [Success rate] | Success rate by indie definition / Success rate among games with 10+ reviews | 20 | 276 | 380 | 424 |
+| 4 | Clustered column chart | X-axis: indie_group[definition]; Legend: indie_group[group_label]; Y-axis: [Median reviews (10+ reviews)] | Median reviews by indie definition / Median total reviews, games with 10+ reviews | 420 | 276 | 380 | 424 |
+| 5 | Line chart | X-axis: review_velocity[month]; Legend: games[publishing_type]; Y-axis: [Cumulative month share] | Median cumulative share of first-year reviews, games with 10+ reviews / Curves overlap: both groups receive about 38-39% of first-year reviews in month 0 | 820 | 276 | 440 | 424 |
 
-| text box | text | x | y | w | h |
-|---|---|---|---|---|---|
-| left | Self-published vs not self-published | 20 | 160 | 610 | 26 |
-| right | Indie tag vs no Indie tag (untagged games excluded) | 650 | 160 | 610 | 26 |
+Cards: value navy. Card 2 shows percentage points (for example 4.7 pp): not self-published minus self-published, so a
+positive value means the not self-published games succeed more often.
 
-Twelve cards (all type Card; every card has a visual-level filter, see below). Each card has its own title, subtitle is the
-group label:
+Visuals 3 and 4: the helper table indie_group gives both definitions on one axis: the two categories are
+"Self-published definition" and "Indie tag definition", and each has two bars, "Indie" and "Not indie". Colours: Indie navy
+#1F3A5F, Not indie grey #9AA0A6 (Format > Columns > Colors; the alphabetical legend order usually gives this already).
+Data labels On (success rate: percent, 1 decimal; median reviews: whole number). Y axis and gridlines off. Legend top. Axis
+titles off. Blank groups cannot appear: games with a blank is_self_published or has_indie_tag are not in indie_group, so
+there is no blank bar and no visual-level filter is needed. Visual 4 is a separate chart because its scale (reviews) differs
+from visual 3 (percent).
 
-| card | field | title | subtitle | x | y |
-|---|---|---|---|---|---|
-| A1 | [Median owners (10+ reviews)] | Median owners, games with 10+ reviews | Self-published | 20 | 190 |
-| A2 | [Median reviews (10+ reviews)] | Median reviews, games with 10+ reviews | Self-published | 230 | 190 |
-| A3 | [Success rate] | Success rate, games with 10+ reviews | Self-published | 440 | 190 |
-| A4 | [Median owners (10+ reviews)] | Median owners, games with 10+ reviews | Not self-published | 20 | 314 |
-| A5 | [Median reviews (10+ reviews)] | Median reviews, games with 10+ reviews | Not self-published | 230 | 314 |
-| A6 | [Success rate] | Success rate, games with 10+ reviews | Not self-published | 440 | 314 |
-| B1 | [Median owners (10+ reviews)] | Median owners, games with 10+ reviews | Indie tag | 650 | 190 |
-| B2 | [Median reviews (10+ reviews)] | Median reviews, games with 10+ reviews | Indie tag | 860 | 190 |
-| B3 | [Success rate] | Success rate, games with 10+ reviews | Indie tag | 1070 | 190 |
-| B4 | [Median owners (10+ reviews)] | Median owners, games with 10+ reviews | No Indie tag | 650 | 314 |
-| B5 | [Median reviews (10+ reviews)] | Median reviews, games with 10+ reviews | No Indie tag | 860 | 314 |
-| B6 | [Success rate] | Success rate, games with 10+ reviews | No Indie tag | 1070 | 314 |
+Visual 5: X-axis review_velocity[month], Type Categorical (values 0 to 11, not summarised). Legend games[publishing_type].
+Filters on this visual: games[publishing_type] > Basic filtering > tick `Self-published` and `Not self-published`, untick
+`(Blank)`. Colours: Format > Lines > Colors > Series: `Self-published` navy #1F3A5F, `Not self-published` grey #9AA0A6 (set by
+hand: the alphabetical order would give navy to "Not self-published"). Y axis Minimum 0, Maximum 1, percent. Axis titles: X
+"Month since launch (0 to 11)", Y "Median cumulative share of reviews". Legend top. Markers off (theme).
 
-All cards: width 190, height 116; card title font size 10 (Format > General > Title > Text size 10) so the three-line titles fit. Value colour: A1 to A3 and B1 to B3 navy (#1F3A5F); A4 to A6 and B4 to B6 dark grey
-#6B7280 (Format > Callout value / Values > Color).
+Check (`expected_values.md` sections 1, 2 and 3): Share self-published 76.0%; gap 4.7 pp. Success rate: self-published
+definition 4.5% (Indie) and 9.2% (Not indie); Indie tag definition 5.0% and 7.2%. Median reviews: 46 and 129; 55 and 68.
+Cumulative line: compare all twelve months of both series with the table in section 3 (month 0 about 38% and 39%, month
+11 exactly 100%, because the shares of a 12-month window sum to 1; the subtitle says the curves overlap). The line population after the filter is 14,154 self-published and 7,165 not self-published games.
 
-Visual-level filters (no blank groups): select the card, Filters pane, "Filters on this visual":
+The slicer: nothing on this page is static; all visuals follow the release-year slicer. The values above are for the full
+range 2005 to 2025.
 
-- A1 to A3: drag games[is_self_published] into the pane > Filter type Basic filtering > tick only `True`.
-- A4 to A6: same field > tick only `False`.
-- B1 to B3: drag games[has_indie_tag] > Basic filtering > tick only `True`.
-- B4 to B6: same field > tick only `False`.
-
-Selecting a single value removes the blank group, so no blank card appears. Build A1 completely (title, subtitle, size,
-colour, filter), copy it, paste, and change field, filter value, title and position for the other eleven.
-
-Games removed by the blank filters (from `expected_values.md` section 2): is_self_published blank 635 games; has_indie_tag
-blank 30,749 games (untagged).
-
-Velocity line:
-
-| visual | fields | title / subtitle | x | y | w | h |
-|---|---|---|---|---|---|---|
-| Line chart | X-axis: review_velocity[month]; Y-axis: [Velocity month share]; Legend: games[publishing_type] | Share of first-year reviews by month since launch / Median per game; games with 10+ reviews in their first 12 months | 20 | 438 | 1240 | 262 |
-
-Steps: X-axis field month, Type Categorical (values 0 to 11, not summarised). Legend: games[publishing_type]. Filters on
-this visual: games[publishing_type] > Basic filtering > tick `Self-published` and `Not self-published`, untick
-`(Blank)`. Colours: Format > Lines > Colors > Series: `Self-published` navy #1F3A5F, `Not self-published` grey #9AA0A6.
-Axis titles: X "Month since launch (0 to 11)", Y "Median share of reviews". Y-axis format percent.
-Legend position top. Line markers off (theme).
-
-Games in the velocity population after the filter: 14,154 self-published and 7,165 not (expected_values.md section 2).
-Games removed by the blank filter: see section 2 of expected_values.md.
-
-Check: month 0 shows 38.2% (self-published) and 39.4% (not); month 11 shows 2.9% and 3.1%. Compare all twelve values with
-`expected_values.md` section 3. The card values: self-published 10,000 / 46 / 4.5%; not self-published 35,000 / 129 /
-9.2% (section 3); Indie tag 10,000 / 55 / 5.0%; no Indie tag 10,000 / 68 / 7.2% (section 4).
-
-Slicer: nothing on this page is static; all twelve cards and the line follow the release-year slicer. The values above
-are for the full range 2005 to 2025.
-
-### 7.5 Page "What predicts success" (20 min)
+### 7.5 Page "What predicts success" (14 min)
 
 Question: Which features go with a successful game?
 
-Takeaway (draft, edit): "Among games with 10+ reviews, the success rate rises with platform count (4.7% on one platform,
-10.8% on three) and language count (2.7% with one language, 15.9% with 11 or more). By price band the highest rate is $20-40
-(14.7%). Self-published games: 4.5%; not self-published: 9.2%."
+Takeaway: `takeaways.md`, What predicts success.
 
 Slicer: pasted from page 3 (section 8), same position.
 
 | # | visual | fields | title / subtitle | x | y | w | h |
 |---|---|---|---|---|---|---|---|
-| 1 | Key influencers | see below | Key influencers on success / games with 10+ reviews; success = 200,000+ owners and 80% positive | 20 | 160 | 760 | 540 |
-| 2 | Clustered bar chart | Y-axis: games[price_band]; X-axis: [Success rate] | Success rate by price band / Success rate among games with 10+ reviews | 800 | 160 | 460 | 310 |
-| 3 | Table | Columns: games[release_era], [Success rate] | Release era: a large factor, but not a key influencer / Success rate among games with 10+ reviews | 800 | 480 | 460 | 180 |
-| 4 | Text box | free text | (no title) Older games have had more time to gather owners and were released into a curated store. | 800 | 664 | 460 | 36 |
+| 1 | Card | [Success rate] | Success rate / games with 10+ reviews | 20 | 160 | 300 | 96 |
+| 2 | Key influencers | see below | Key influencers on success / games with 10+ reviews; success = 200,000+ owners and 80% positive | 20 | 276 | 760 | 424 |
+| 3 | Clustered column chart | X-axis: games[price_band]; Y-axis: [Success rate] | Success rate by price band / Success rate among games with 10+ reviews | 800 | 160 | 460 | 270 |
+| 4 | Table | Columns: games[release_era], [Success rate] | Release era: a large factor, but not a key influencer / Success rate among games with 10+ reviews | 800 | 450 | 460 | 180 |
+| 5 | Text box | free text | (no title) Older games have had more time to gather owners and were released into a curated store. | 800 | 640 | 460 | 40 |
 
-Key influencers steps:
+Key influencers steps (unchanged):
 
 1. Visualizations > Key influencers.
 2. Analyze: drag games[is_success]. In the visual, "What influences is_success to be" > choose `True`.
 3. Explain by: drag exactly these 15 fields from `games` (5 plus the 10 genre flags): price_band,
    platform_count, language_band, is_self_published, has_indie_tag, genre_indie, genre_casual, genre_action,
    genre_adventure, genre_simulation, genre_strategy, genre_rpg, genre_free_to_play, genre_early_access, genre_sports.
-   Never add owners_midpoint, total_reviews, positive, negative, pct_positive, metacritic or any `owners_boxleiter_*`
-   column: success is defined from owners and pct_positive, so they would explain the target by construction.
+   Never add owners_midpoint, total_reviews, positive, negative, pct_positive, metacritic, review_bucket or any
+   `owners_boxleiter_*` column: success is defined from owners and pct_positive, and review_bucket is built from
+   total_reviews, so they would explain the target by construction.
    Do not add release_era either (decided): owners are cumulative, the pre-2012 catalogue was curated and only surviving
    old games reach 10+ reviews, so era reflects time on market, not a driver. The column stays in the model and is shown
-   in the era table below the price band bar.
+   in the era table below the price band chart.
 4. Filters on this visual: games[ki_population] > Basic filtering > tick `True`. This restricts the analysis to games with
    10 or more reviews (56,427 games).
 5. Format: there is nothing to colour in the influencer bars (theme navy). Format > Title as above.
@@ -335,67 +354,62 @@ Key influencers steps:
 The influencers panel can take 10 to 30 seconds to compute. Click "Top segments" (second tab) to see which combinations
 have the highest success rate.
 
-Price band bar steps: Sort axis > price_band, ascending (Free at the top; if Free appears at the bottom, set sort
-descending). Data labels On (percent, 1 decimal). X-axis title "Success rate (games with 10+ reviews)". All bars navy except
-one. The bar to colour teal (#3F8F8A) is the price band with the highest success rate in `expected_values.md` section 5:
-**$20-40** (14.7%). Colour it: Format > Bars > Colors > Show all (or Data colors) > select `$20-40` > teal. Verify the
-band named in section 5 of the generated `expected_values.md` is still $20-40 before colouring; if it names another band,
-colour that band instead.
+Price band column: Sort axis > price_band, ascending (Free first). Data labels On (percent, 1 decimal). Y axis and
+gridlines off. X-axis title "Price band (USD)". All columns navy except one. The column to colour teal (#3F8F8A) is the
+price band with the highest success rate in `expected_values.md` section 4: **$20-40** (14.7%). Colour it: Format >
+Columns > Colors > Show all (or Data colors) > select `$20-40` > teal. Verify the band named in section 4 of the generated
+`expected_values.md` is still $20-40 before colouring; if it names another band, colour that band instead.
 
-Check (`expected_values.md` section 5): Free 6.3%, <$5 4.4%, $5-10 7.3%, $10-20 9.4%, $20-40 14.7%, $40+ 6.9%.
+Check (`expected_values.md` section 4): Free 6.3%, <$5 4.4%, $5-10 7.3%, $10-20 9.4%, $20-40 14.7%, $40+ 6.9%. The card
+shows 5.9%.
 
-Release era table (visual 3): Visualizations > Table; Columns: games[release_era] and [Success rate] (rename the second
-column header to "Success rate"). Filters on this visual: games[ki_population] > Basic filtering > tick `True` (the
-measure already uses games with 10+ reviews; the filter makes the table say so). Sort: click the release_era header
-ascending (2005-09 first; the column is sorted by release_era_sort). Format: Style "None" or minimal, no vertical grid
-lines, text navy/dark grey, no colours, row padding small so the table fits 180 px. Visual 4 is a Text box with the one
-line: "Older games have had more time to gather owners and were released into a curated store." in Segoe UI 9, grey #6B7280.
-Check against `expected_values.md` section 5b (four values, one per era).
+Release era table (visual 4): Visualizations > Table; Columns: games[release_era] and [Success rate] (rename the second
+column header to "Success rate"). Filters on this visual: games[ki_population] > Basic filtering > tick `True`. Sort: click
+the release_era header ascending (2005-09 first). Format: Style "None" or minimal, no vertical grid lines, text navy/dark
+grey, no colours, row padding small so the table fits 180 px. Visual 5 is a Text box with the one line, Segoe UI 9, grey
+#6B7280. Check against `expected_values.md` section 5 (four values, one per era).
 
-### 7.6 Page "Long tail" (15 min)
+### 7.6 Page "Long tail" (12 min)
 
 Question: How concentrated are reviews?
 
-Takeaway (draft, edit): "The top 1% of games hold 79.4% of all reviews and the top 10% hold 97.5%. The Gini coefficient is
-0.976. Part of the rise in concentration by release year is an age effect: newer games have had less time to collect
-reviews."
+Takeaway: `takeaways.md`, Long tail.
 
 Slicer: pasted from page 3 (section 8).
 
 | # | visual | fields | title / subtitle | x | y | w | h |
 |---|---|---|---|---|---|---|---|
-| 1 | Line chart | X-axis: pareto_curve[game_percentile]; Y-axis: pareto_curve[cum_review_share] (Maximum) | Cumulative share of reviews by game percentile / Top 20% of games shown; all games, 2005 to 2025 | 20 | 160 | 600 | 540 |
-| 2 | Card | [Top 1% review share] | Top 1% of games, share of reviews / selected release years | 640 | 160 | 190 | 104 |
-| 3 | Card | [Top 10% review share] | Top 10% of games, share of reviews / selected release years | 850 | 160 | 190 | 104 |
-| 4 | Card | [Gini (static)] | Gini coefficient / all games, 2005 to 2025 | 1060 | 160 | 190 | 104 |
-| 5 | Line chart | X-axis: games[release_year]; Y-axis: [Top 1% review share] | Top 1% share of reviews by release year / Within each release year, from 2014 (first year with 1,000+ releases); newer games have had less time to collect reviews | 640 | 284 | 620 | 416 |
+| 1 | Card | [Top 1% review share] | Top 1% of games, share of reviews / selected release years | 20 | 160 | 400 | 96 |
+| 2 | Card | [Top 10% review share] | Top 10% of games, share of reviews / selected release years | 440 | 160 | 400 | 96 |
+| 3 | Card | [Gini (static)] | Gini coefficient / all games, 2005 to 2025 | 860 | 160 | 400 | 96 |
+| 4 | Clustered bar chart | Y-axis: games[review_bucket]; X-axis: [Share of reviews (bucket)], then [Share of games (bucket)]; Tooltips: [Game count] | Share of games and share of reviews by number of reviews / Selected release years; each series sums to 100%. 1M+ = 12 games. | 20 | 276 | 610 | 424 |
+| 5 | Line chart | X-axis: games[release_year]; Y-axis: [Top 1% review share] | Top 1% share of reviews by release year / Within each release year, from 2014 (first year with 1,000+ releases); newer games have had less time to collect reviews | 650 | 276 | 610 | 424 |
 
-Visual 1: first select the columns pareto_curve[game_percentile] and pareto_curve[cum_review_share] in the Data pane and set
-Column tools > Format > Percentage, 0 decimals. Put game_percentile in X-axis, cum_review_share in Y-axis and change its
-aggregation to Maximum (click the arrow on the field in the well). Format > X axis > Type: Continuous (if the option is
-missing, use pareto_curve[game_permille] as the X-axis field with Type Categorical). Y axis range 0 to 1.
-X axis limited to 0 to 20% of games: Format visual > Visual > X axis > Range > Minimum 0, Maximum 0.2 (the field is
-stored as 0 to 1, so 20% is 0.2; type it with the decimal point). If Range is greyed out (axis Type is Categorical), use a
-visual-level filter instead: Filters on this visual > pareto_curve[game_permille] > Advanced filtering > "is less than or
-equal to" 200 > Apply filter. Set Format > X axis > Values > Display units None. If tick labels read 2%, 5%, 8% (rounded
-from 2.5% and 7.5%), set the Y/X axis label decimals to 1 or set the interval to 0.05 so the labels read 5%, 10%, 15%, 20%.
-Axis titles: X
-"Share of games, ranked from most to least reviewed", Y "Cumulative share of all reviews". Line navy, no markers. Optional:
-a text box "Top 1% of games hold 79.4% of reviews" near the steep part, and one teal marker at 1% (x 1%, y 79.4%) if time
-allows.
+Visual 4: Y-axis games[review_bucket]; the buckets read 0 at the top to 1M+ at the bottom (Sort axis > review_bucket
+ascending). Put [Share of reviews (bucket)] first in the X-axis well and [Share of games (bucket)] second. Colours: share
+of reviews navy #1F3A5F, share of games grey #9AA0A6 (Format > Bars > Colors, set by hand if needed). Data labels On
+(percent, 1 decimal); X axis and gridlines off; legend top. Both measures divide by the total of all buckets in the
+selected years, so each series sums to 100% and the slicer changes the shares but not the bucket order.
 
-Visuals 2 and 3 follow the slicer: they show the top 1% (10%) of the games in the selected years, pooled. With the full
+Visuals 1 and 2 follow the slicer: they show the top 1% (10%) of the games in the selected years, pooled. With the full
 range (2005 to 2025) they show 79.4% and 97.5%.
 
 Visual 5: start the axis at 2014, the first year with 1,000+ releases (1,516 in 2014, 458 in 2013). Filters on this visual >
 games[release_year] > Advanced filtering > "is greater than or equal to" 2014 > Apply filter. The slicer can cut the range
-further; the value for each year is always within that year. Y axis 0 to 1, axis
-titles X "Release year", Y "Top 1% share of reviews".
+further; the value for each year is always within that year. Y axis 0 to 1, percent; axis titles X "Release year",
+Y "Top 1% share of reviews".
 
-Not changed by the slicer (labelled "all games, 2005 to 2025"): the Pareto curve and the Gini card. The Release multiple card
-on page 2 is static as well.
+Not changed by the slicer (labelled "all games, 2005 to 2025"): the Gini card. The Release multiple card on page 2 is
+static as well (page 2 has no slicer). The Pareto curve visual no longer exists; the pareto_curve table is not loaded.
 
-Check: Top 1% 79.4%, Top 10% 97.5%, Gini 0.976, 2025 top 1% 87.8%.
+Tooltips: drag [Game count] into the Tooltips well, so hovering any bar shows the number of games in that bucket (for 1M+
+it shows 12). Note on the 1M+ bucket (decided: kept as its own bucket): it holds only 12 games (0.01% of games, 17.8% of
+reviews over 2005 to 2025), so its games bar reads 0.0%; the mockup labels it "12 games" instead, and in Power BI the
+tooltip carries the count (the subtitle states it as typed text, so it does not change with the slicer). State "1M+: 12 games" in the report text; the number shrinks further when the
+slicer narrows the years.
+
+Check: Top 1% 79.4%, Top 10% 97.5%, Gini 0.976, 2025 top 1% 87.8%. The bucket shares (games and reviews, per bucket) are
+in `expected_values.md` section 1c; both series sum to 100%.
 
 ## 8. Sync the slicer (8 min)
 
@@ -410,24 +424,26 @@ exist on Overview or Market over time.
 4. Go to each of the three other pages: the slicer should already be there (Power BI adds it where "Visible" is ticked) at
    the same position. If not, copy the slicer (Ctrl+C), paste (Ctrl+V) on that page and place it at x 20, y 98, w 420, h 52.
 5. Test: on any of the four pages move the left handle to 2015. Go to another one of the four pages: the slicer shows 2015
-   to 2025 and the visuals change (Game count on a genre bar drops). Reset to 2005 to 2025 afterwards.
+   to 2025 and the visuals change (the scatter points move). Reset to 2005 to 2025 afterwards.
 
-What the slicer does not change (each says "all games, 2005 to 2025"): the Pareto curve, the Gini card (static
-measure) and the Release multiple card. Overview and Market over time have no slicer, so none of their visuals change.
+What the slicer does not change (each says "all games, 2005 to 2025"): the Gini card (static measure) and the Release
+multiple card. Overview and Market over time have no slicer, so none of their visuals change.
 
 Slicer-aware check (`expected_values.md` section 8): set the slider to 2015 to 2019. On any of the four pages add a
 temporary Card with [Game count], read the value and compare it with the table "Release years 2015 to 2019" in section 8
 (also Success rate and Share invisible if time allows), then delete the card. On the Long tail page compare Top 1% and
-Top 10% review share with the same table. Repeat once for 2020 to 2025. Reset the slider to 2005 to 2025.
+Top 10% review share and the bucket shares with the same section. Repeat once for 2020 to 2025. Reset the slider to 2005
+to 2025.
 
 ## 9. Final check and save (5 min)
 
 1. Walk through the six pages with the slicer at 2005 to 2025: values equal the checks above.
 2. Delete (or hide) the Check page and any temporary card.
-3. Confirm titles and subtitles contain "games with 10+ reviews" on every visual using a (10+ reviews) measure, median pct
-   positive, success rate or the velocity curve, and "all games, 2005 to 2025" on the Pareto curve, the Gini card and the
+3. Confirm titles and subtitles contain "games with 10+ reviews" on every visual using a (10+ reviews) measure, the success
+   rate, the success-rate gap, the cumulative line and the tag bar, and "all games, 2005 to 2025" on the Gini card and the
    Release multiple card.
-4. File > Save as > `steam_dashboard.pbix` (on the USB stick as well). File > Export > Export to PDF if a PDF is wanted.
+4. Count: at most four cards per page and about two charts per page (three on Indie vs Studio).
+5. File > Save as > `steam_dashboard.pbix` (on the USB stick as well). File > Export > Export to PDF if a PDF is wanted.
 
 ## Troubleshooting
 
@@ -438,7 +454,7 @@ Top 10% review share with the same table. Repeat once for 2020 to 2025. Reset th
 - "Many-to-many" appears instead of one to many: the column on the "one" side has duplicates or blanks. In games and
   calendar the key columns are unique; a duplicate means the wrong file or a double load (the query ran twice). Delete the
   table and reload.
-- "Ambiguity in relationship paths" or a warning after setting Both: change only relationships 3 and 4 to Both and nothing
+- "Ambiguity in relationship paths" or a warning after setting Both: change only relationships 3, 4 and 5 to Both and nothing
   else; check Model view for any extra relationship Power BI created by itself (delete it) and make sure Autodetect is off.
 - Relationship is greyed or dashed: it is inactive; double-click and tick "Make this relationship active".
 
@@ -453,10 +469,23 @@ Top 10% review share with the same table. Repeat once for 2020 to 2025. Reset th
 **Blank measures or all-blank visuals**
 
 - A measure shows (Blank) or the same value for every row: check the relationship of the field you put on the axis to
-  games. Fields from game_genre and game_tag need relationships 3 and 4 with direction Both. Fields from review_velocity
-  with a games field in the legend need relationship 2.
-- Velocity month share is blank: the legend field must come from games (publishing_type) and the X field from
-  review_velocity; if both come from games, the median is taken over the whole table.
+  games. Fields from game_genre, game_tag and indie_group need relationships 3, 4 and 5 with direction Both. Fields from
+  review_velocity with a games field in the legend need relationship 2.
+- Cumulative month share is blank or flat: the legend field must come from games (publishing_type) and the X field from
+  review_velocity (month); if both come from games, the median is taken over the whole table.
+- Funnel shows the same value for all three stages, or only one stage: funnel_stage must have no relationship (delete any
+  line Power BI created) and the Values field must be [Funnel value], not a column.
+- The two indie column charts show the same bars for both definitions, or an extra blank group: check relationship 5
+  (games to indie_group, direction Both) and that the axis is indie_group[definition] and the legend
+  indie_group[group_label], both from indie_group, not from games.
+- Success rate gap (pp) differs from 4.7 pp by a small amount: the measure must filter on games[publishing_type], not on
+  is_self_published = FALSE() (a blank equals FALSE() in DAX and adds the 635 blank games).
+- The scatter has no log option: [Game count] must be in X-axis as a measure and the visual must be a Scatter chart.
+- An opinion tag (for example Classic) is on the tag bar: [Success rate (500+ games)] was pasted from an older version
+  without the is_opinion_tag test, or game_tag[is_opinion_tag] was not loaded (re-paste measures.tmdl and reload game_tag).
+- The tag bar shows fewer or more than 15 bars: the Top N filter must use [Success rate (500+ games)] as the value
+  (not Game count), and a tie at rank 15 adds a bar; see expected_values.md, section 6.
+- A bucket is out of order (1M+ second): Sort by column for review_bucket was not set (model_setup.md, section G).
 - A card shows (Blank): a visual-level filter excludes everything. Check that the filter value matches the data: True/False for
   Boolean columns, the exact text "Self-published" for publishing_type.
 - A measure shows 0 or an error such as "A single value ... cannot be determined": a column was dragged into a card

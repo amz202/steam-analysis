@@ -1,6 +1,6 @@
 # Power Query (M) code for every table
 
-Generated 2026-12-12 22:31 by scripts/06_powerbi_prep.py from the written files, so column names and types match the data exactly. Use one variant for all tables: Parquet (default) or CSV (fallback). The parameter DataFolder (Text) holds the folder, with no trailing backslash, for example D:\powerbi\data. Paste each block into a Blank Query (Advanced Editor) and name the query exactly as the table name in the heading.
+Generated 2026-12-13 00:34 by scripts/06_powerbi_prep.py from the written files, so column names and types match the data exactly. Use one variant for all tables: Parquet (default) or CSV (fallback). The parameter DataFolder (Text) holds the folder, with no trailing backslash, for example D:\powerbi\data. Paste each block into a Blank Query (Advanced Editor) and name the query exactly as the table name in the heading.
 
 Parameter DataFolder, as it appears in the Advanced Editor if created as a query instead of through Manage Parameters:
 
@@ -26,7 +26,7 @@ CSV:
 let
     Source = Csv.Document(File.Contents(DataFolder & "\games.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
     Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"name", type text}, {"release_date", type date}, {"release_year", Int64.Type}, {"price", type number}, {"price_band", type text}, {"owners_midpoint", type number}, {"positive", Int64.Type}, {"negative", Int64.Type}, {"total_reviews", Int64.Type}, {"pct_positive", type number}, {"is_invisible", type logical}, {"median_playtime", type number}, {"metacritic", Int64.Type}, {"developer", type text}, {"developer_count", Int64.Type}, {"publisher", type text}, {"publisher_count", Int64.Type}, {"windows", type logical}, {"mac", type logical}, {"linux", type logical}, {"language_count", Int64.Type}, {"is_self_published", type logical}, {"has_indie_tag", type logical}, {"is_success", type logical}, {"owners_boxleiter_low", Int64.Type}, {"owners_boxleiter_high", Int64.Type}, {"release_era", type text}, {"release_era_sort", Int64.Type}, {"platform_count", Int64.Type}, {"language_band", type text}, {"language_band_sort", Int64.Type}, {"price_band_sort", Int64.Type}, {"ki_population", type logical}, {"genre_indie", type logical}, {"genre_casual", type logical}, {"genre_action", type logical}, {"genre_adventure", type logical}, {"genre_simulation", type logical}, {"genre_strategy", type logical}, {"genre_rpg", type logical}, {"genre_free_to_play", type logical}, {"genre_early_access", type logical}, {"genre_sports", type logical}, {"publishing_type", type text}, {"review_sort_key", Int64.Type}}, "en-US")
+    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"name", type text}, {"release_date", type date}, {"release_year", Int64.Type}, {"price", type number}, {"price_band", type text}, {"owners_midpoint", type number}, {"positive", Int64.Type}, {"negative", Int64.Type}, {"total_reviews", Int64.Type}, {"pct_positive", type number}, {"is_invisible", type logical}, {"median_playtime", type number}, {"metacritic", Int64.Type}, {"developer", type text}, {"developer_count", Int64.Type}, {"publisher", type text}, {"publisher_count", Int64.Type}, {"windows", type logical}, {"mac", type logical}, {"linux", type logical}, {"language_count", Int64.Type}, {"is_self_published", type logical}, {"has_indie_tag", type logical}, {"is_success", type logical}, {"owners_boxleiter_low", Int64.Type}, {"owners_boxleiter_high", Int64.Type}, {"release_era", type text}, {"release_era_sort", Int64.Type}, {"platform_count", Int64.Type}, {"language_band", type text}, {"language_band_sort", Int64.Type}, {"price_band_sort", Int64.Type}, {"ki_population", type logical}, {"genre_indie", type logical}, {"genre_casual", type logical}, {"genre_action", type logical}, {"genre_adventure", type logical}, {"genre_simulation", type logical}, {"genre_strategy", type logical}, {"genre_rpg", type logical}, {"genre_free_to_play", type logical}, {"genre_early_access", type logical}, {"genre_sports", type logical}, {"publishing_type", type text}, {"review_sort_key", Int64.Type}, {"review_bucket", type text}, {"review_bucket_sort", Int64.Type}}, "en-US")
 in
     Typed
 ```
@@ -82,6 +82,8 @@ in
 | genre_sports | True/False |
 | publishing_type | Text |
 | review_sort_key | Whole number |
+| review_bucket | Text |
+| review_bucket_sort | Whole number |
 
 
 ## game_genre
@@ -132,7 +134,7 @@ CSV:
 let
     Source = Csv.Document(File.Contents(DataFolder & "\game_tag.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
     Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"tag", type text}, {"votes", Int64.Type}}, "en-US")
+    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"tag", type text}, {"votes", Int64.Type}, {"is_opinion_tag", type logical}}, "en-US")
 in
     Typed
 ```
@@ -145,6 +147,7 @@ in
 | app_id | Whole number |
 | tag | Text |
 | votes | Whole number |
+| is_opinion_tag | True/False |
 
 
 ## review_velocity
@@ -164,7 +167,7 @@ CSV:
 let
     Source = Csv.Document(File.Contents(DataFolder & "\review_velocity.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
     Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"month", Int64.Type}, {"reviews", Int64.Type}, {"recommended", Int64.Type}, {"pct_recommended", type number}, {"window_reviews", Int64.Type}, {"month_share", type number}}, "en-US")
+    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"month", Int64.Type}, {"reviews", Int64.Type}, {"recommended", Int64.Type}, {"pct_recommended", type number}, {"window_reviews", Int64.Type}, {"month_share", type number}, {"cum_month_share", type number}}, "en-US")
 in
     Typed
 ```
@@ -181,6 +184,7 @@ in
 | pct_recommended | Decimal number |
 | window_reviews | Whole number |
 | month_share | Decimal number |
+| cum_month_share | Decimal number |
 
 
 ## calendar
@@ -218,7 +222,70 @@ in
 | year_month | Text |
 
 
-## pareto_curve
+## funnel_stage
+
+Parquet:
+
+```
+let
+    Source = Parquet.Document(File.Contents(DataFolder & "\funnel_stage.parquet"))
+in
+    Source
+```
+
+CSV:
+
+```
+let
+    Source = Csv.Document(File.Contents(DataFolder & "\funnel_stage.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"stage", type text}, {"stage_sort", Int64.Type}}, "en-US")
+in
+    Typed
+```
+
+
+**Column types to check after load: funnel_stage**
+
+| column | type_in_power_bi |
+|---|---|
+| stage | Text |
+| stage_sort | Whole number |
+
+
+## indie_group
+
+Parquet:
+
+```
+let
+    Source = Parquet.Document(File.Contents(DataFolder & "\indie_group.parquet"))
+in
+    Source
+```
+
+CSV:
+
+```
+let
+    Source = Csv.Document(File.Contents(DataFolder & "\indie_group.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"app_id", Int64.Type}, {"definition", type text}, {"group_label", type text}}, "en-US")
+in
+    Typed
+```
+
+
+**Column types to check after load: indie_group**
+
+| column | type_in_power_bi |
+|---|---|
+| app_id | Whole number |
+| definition | Text |
+| group_label | Text |
+
+
+## pareto_curve (optional, not loaded by default)
 
 Parquet:
 

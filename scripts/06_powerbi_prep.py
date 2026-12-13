@@ -5,8 +5,9 @@ Inputs: output/*.parquet (never modified).
 Outputs: powerbi/data/<table>.parquet and .csv, powerbi/expected_values.md, powerbi/m_queries.md,
 reports/06_powerbi_prep.md.
 
-Tables written: games (27 columns + added columns), game_genre, game_tag, review_velocity (+ window_reviews,
-month_share), calendar, pareto_curve, and two optional tables (rec_summary, long_tail) that no planned page uses.
+Tables written: games (+ added columns incl. review_bucket), game_genre, game_tag, review_velocity (+ window_reviews,
+month_share, cum_month_share), calendar, funnel_stage, indie_group, and three optional tables (pareto_curve,
+rec_summary, long_tail) that no page loads (the Pareto visual was removed in step 7).
 Parquet is written with snappy compression (safest for the Power BI Parquet connector). CSV is the fallback: UTF-8,
 comma, ISO dates, booleans as TRUE/FALSE, nulls empty, no index column.
 
@@ -36,7 +37,26 @@ EXPECTED_GENRES = ["Indie", "Casual", "Action", "Adventure", "Simulation", "Stra
 PRICE_BANDS = ["Free", "<$5", "$5-10", "$10-20", "$20-40", "$40+"]
 PARETO_POINTS = 1000                  # k / 1000 for k = 0..1000
 GINI_LITERAL = 0.976                  # literal in the Gini (static) measure; asserted against the data
-TOP_GENRES, TOP_TAGS = 15, 20
+TOP_GENRES, TOP_TAGS = 15, 15
+MIN_TAG_GAMES = 500                   # tag bar: only tags with >= 500 games in ki_population (step 7, decided)
+# Opinion (evaluative) tags, decided by the user: players apply them to games that already succeeded (reverse
+# causality), so the tag bar ignores them. Matched on lower-cased, trimmed tag text.
+OPINION_TAGS = ["Classic", "Great Soundtrack", "Beautiful", "Replay Value", "Funny", "Memes",
+                "Addictive", "Cult Classic", "Epic", "Masterpiece"]
+EXPECTED_TOP_TAGS = ["Moddable", "Co-op", "Online Co-Op", "Multiplayer", "Open World", "Competitive", "Turn-Based",
+                     "Sandbox", "Local Co-Op", "Split Screen", "RTS", "Stealth", "Gore", "Fighting", "Team-Based"]
+ACCEPTED_SMALL = {"1M+": "kept as its own bucket (user decision, 2026-12-13); state n in the report"}
+SMALL_BUCKET = 20                     # a review bucket with fewer games is reported, never merged
+# review_bucket on total_reviews (step 7, decided): (label, sort, lower edge, upper edge or None)
+BUCKETS = [("0", 1, 0, 0), ("1-9", 2, 1, 9), ("10-99", 3, 10, 99), ("100-999", 4, 100, 999),
+           ("1k-9.9k", 5, 1000, 9999), ("10k-99.9k", 6, 10000, 99999), ("100k-999k", 7, 100000, 999999),
+           ("1M+", 8, 1000000, None)]
+EXPECTED_SCATTER_GENRES = ["Indie", "Casual", "Action", "Adventure", "Simulation", "Strategy", "RPG", "Free To Play",
+                           "Early Access", "Sports", "Racing", "Massively Multiplayer", "Utilities",
+                           "Design & Illustration", "Animation & Modeling"]
+FUNNEL_STAGES = ["All games", "Games with 10+ reviews", "Successful games"]
+DEFINITIONS = ("Self-published definition", "Indie tag definition")
+GROUPS = ("Indie", "Not indie")
 SPOT_RANGES = [(2015, 2019), (2020, 2025)]
 EXPECTED_HIGHLIGHT_BAND = "$20-40"    # stated in the build guide; asserted against the data
 MEMORY_LIMIT = "12GB"
@@ -61,8 +81,8 @@ SRC = {"games": OUT / "games.parquet", "game_genre": OUT / "game_genre.parquet",
        "game_tag": OUT / "game_tag.parquet", "review_velocity": OUT / "review_velocity.parquet",
        "calendar": OUT / "calendar.parquet", "rec_summary": OUT / "rec_summary.parquet",
        "long_tail": OUT / "long_tail.parquet"}
-LOADED = ["games", "game_genre", "game_tag", "review_velocity", "calendar", "pareto_curve"]
-OPTIONAL = ["rec_summary", "long_tail"]
+LOADED = ["games", "game_genre", "game_tag", "review_velocity", "calendar", "funnel_stage", "indie_group"]
+OPTIONAL = ["pareto_curve", "rec_summary", "long_tail"]
 ALL_TABLES = LOADED + OPTIONAL
 
 
@@ -183,6 +203,12 @@ def flag_name(genre):
 
 
 flag_cols = [(g, flag_name(g)) for g in genre_list]
+BUCKET_CASE_LABEL = "CASE " + " ".join(
+    f"WHEN g.total_reviews >= {lo}" + (f" AND g.total_reviews <= {hi}" if hi is not None else "") + f" THEN '{lab}'"
+    for lab, _, lo, hi in BUCKETS) + " END"
+BUCKET_CASE_SORT = "CASE " + " ".join(
+    f"WHEN g.total_reviews >= {lo}" + (f" AND g.total_reviews <= {hi}" if hi is not None else "") + f" THEN {srt}"
+    for _, srt, lo, hi in BUCKETS) + " END"
 flag_agg = ", ".join("bool_or(genre = '" + g.replace("'", "''") + "') AS " + c for g, c in flag_cols)
 flag_sel = ", ".join(f"COALESCE(f.{c}, FALSE) AS {c}" for _, c in flag_cols)
 
@@ -215,21 +241,26 @@ con.execute(f"""
            {flag_sel},
            CASE WHEN g.is_self_published THEN 'Self-published'
                 WHEN NOT g.is_self_published THEN 'Not self-published' END AS publishing_type,
-           g.total_reviews * 10000000 + (10000000 - g.app_id) AS review_sort_key
+           g.total_reviews * 10000000 + (10000000 - g.app_id) AS review_sort_key,
+           {BUCKET_CASE_LABEL} AS review_bucket, {BUCKET_CASE_SORT} AS review_bucket_sort
     FROM o_games g LEFT JOIN f USING (app_id)
     ORDER BY g.app_id""")
 check("price_band_sort has no null (all price bands known)", scalar(
     "SELECT count(*) FROM t_games WHERE price_band_sort IS NULL") == 0)
 
 con.execute("CREATE TABLE t_game_genre AS SELECT * FROM o_game_genre")
-con.execute("CREATE TABLE t_game_tag AS SELECT * FROM o_game_tag")
+_opinion_sql = ", ".join("'" + t.lower().replace("'", "''") + "'" for t in OPINION_TAGS)
+con.execute(f"CREATE TABLE t_game_tag AS SELECT *, lower(trim(tag)) IN ({_opinion_sql}) AS is_opinion_tag FROM o_game_tag")
 con.execute("CREATE TABLE t_calendar AS SELECT * FROM o_calendar")
 con.execute("CREATE TABLE t_rec_summary AS SELECT * FROM o_rec_summary")
 con.execute("CREATE TABLE t_long_tail AS SELECT * FROM o_long_tail")
 con.execute(f"""
     CREATE TABLE t_review_velocity AS
     SELECT v.*, w.window_reviews,
-           CASE WHEN w.window_reviews >= {MIN_REVIEWS} THEN v.reviews::DOUBLE / w.window_reviews END AS month_share
+           CASE WHEN w.window_reviews >= {MIN_REVIEWS} THEN v.reviews::DOUBLE / w.window_reviews END AS month_share,
+           CASE WHEN w.window_reviews >= {MIN_REVIEWS}
+                THEN (sum(v.reviews) OVER (PARTITION BY v.app_id ORDER BY v.month ROWS UNBOUNDED PRECEDING))::DOUBLE
+                     / w.window_reviews END AS cum_month_share
     FROM o_review_velocity v
     JOIN (SELECT app_id, sum(reviews)::BIGINT AS window_reviews FROM o_review_velocity GROUP BY app_id) w USING (app_id)
     ORDER BY v.app_id, v.month""")
@@ -242,6 +273,18 @@ con.execute(f"""
     FROM ks CROSS JOIN n
     LEFT JOIN o_long_tail l ON l.review_rank = CAST(ceil(round(n.n::DOUBLE * ks.k / {PARETO_POINTS}, 9)) AS INTEGER)
     ORDER BY ks.k""")
+stage_rows = ", ".join(f"('{n}', {i + 1})" for i, n in enumerate(FUNNEL_STAGES))
+con.execute(f"CREATE TABLE t_funnel_stage AS SELECT * FROM (VALUES {stage_rows}) AS t(stage, stage_sort)")
+con.execute(f"""
+    CREATE TABLE t_indie_group AS
+    SELECT app_id, '{DEFINITIONS[0]}' AS definition,
+           CASE WHEN is_self_published THEN '{GROUPS[0]}' ELSE '{GROUPS[1]}' END AS group_label
+    FROM t_games WHERE is_self_published IS NOT NULL
+    UNION ALL
+    SELECT app_id, '{DEFINITIONS[1]}',
+           CASE WHEN has_indie_tag THEN '{GROUPS[0]}' ELSE '{GROUPS[1]}' END
+    FROM t_games WHERE has_indie_tag IS NOT NULL
+    ORDER BY app_id, 2""")
 
 # ---------------------------------------------------------------------------
 # 2. Write Parquet and CSV
@@ -333,27 +376,49 @@ def gini(where="TRUE"):
 def measures_block(where="TRUE"):
     """All slicer-aware measures for the games matching `where` (as a Power BI filter context would)."""
     r = con.execute(f"""
-        SELECT count(*), sum(total_reviews), median(price),
-               count(*) FILTER (WHERE price_band = 'Free'), count(*) FILTER (WHERE is_invisible),
+        SELECT count(*), sum(total_reviews), count(*) FILTER (WHERE is_invisible),
                count(*) FILTER (WHERE is_success), count(*) FILTER (WHERE ki_population),
-               median(pct_positive), median(owners_midpoint), median(total_reviews),
-               median(owners_midpoint) FILTER (WHERE ki_population), median(total_reviews) FILTER (WHERE ki_population),
-               count(*) FILTER (WHERE is_self_published), count(is_self_published)
+               median(total_reviews) FILTER (WHERE ki_population),
+               count(*) FILTER (WHERE is_self_published), count(is_self_published),
+               count(*) FILTER (WHERE is_success AND is_self_published = FALSE),
+               count(*) FILTER (WHERE ki_population AND is_self_published = FALSE),
+               count(*) FILTER (WHERE is_success AND is_self_published = TRUE),
+               count(*) FILTER (WHERE ki_population AND is_self_published = TRUE)
         FROM p_games WHERE {where}""").fetchone()
-    n, rev, mprice, nfree, ninv, nsucc, nki, mpp, mown, mrev, mown10, mrev10, nself, nself_nn = r
+    n, rev, ninv, nsucc, nki, mrev10, nself, nself_nn, s_not, k_not, s_sp, k_sp = r
     t1, t10 = top_shares(where)
+    rate = nsucc / nki if nki else None
+    gap = (s_not / k_not - s_sp / k_sp) * 100 if k_not and k_sp else None
     return {"Game count": (n, d_int(n)), "Total reviews": (rev, d_int(rev)),
-            "Median price": (mprice, d_price(mprice)),
-            "Share free": (nfree / n, d_pct(nfree / n)), "Share invisible": (ninv / n, d_pct(ninv / n)),
+            "Share invisible": (ninv / n, d_pct(ninv / n)),
             "Successful games": (nsucc, d_int(nsucc)), "KI population games": (nki, d_int(nki)),
-            "Success rate": (nsucc / nki if nki else None, d_pct(nsucc / nki if nki else None)),
-            "Median pct positive": (mpp, d_pct(mpp)),
-            "Median owners": (mown, d_int(mown)), "Median reviews": (mrev, d_int(mrev)),
-            "Median owners (10+ reviews)": (mown10, d_int(mown10)),
+            "Success rate": (rate, d_pct(rate)),
             "Median reviews (10+ reviews)": (mrev10, d_int(mrev10)),
             "Share self-published": (nself / nself_nn if nself_nn else None,
                                      d_pct(nself / nself_nn if nself_nn else None)),
+            "Success rate gap (pp)": (gap, "n/a" if gap is None else f"{gap:.1f} pp"),
             "Top 1% review share": (t1, d_pct(t1)), "Top 10% review share": (t10, d_pct(t10))}
+
+
+def text_only_block(where="TRUE"):
+    """Numbers that only appear in takeaway text now (their measures were removed in step 7)."""
+    r = con.execute(f"""
+        SELECT median(price), count(*) FILTER (WHERE price_band = 'Free')::DOUBLE / count(*),
+               median(pct_positive) FROM p_games WHERE {where}""").fetchone()
+    return pd.DataFrame([{"item": "Median price", "display": d_price(r[0]), "raw": r[0]},
+                         {"item": "Share free", "display": d_pct(r[1]), "raw": r[1]},
+                         {"item": "Median pct positive (games with 10+ reviews)", "display": d_pct(r[2]), "raw": r[2]}])
+
+
+def bucket_table(where="TRUE"):
+    return q(f"""
+        WITH b AS (SELECT review_bucket, review_bucket_sort, total_reviews FROM p_games WHERE {where}),
+             t AS (SELECT count(*) AS n, sum(total_reviews) AS rev FROM b)
+        SELECT review_bucket AS bucket, review_bucket_sort, count(*) AS games,
+               100.0 * count(*) / any_value(t.n) AS share_of_games_pct, sum(total_reviews) AS total_reviews,
+               100.0 * sum(total_reviews) / any_value(t.rev) AS share_of_reviews_pct,
+               min(total_reviews) AS min_reviews, max(total_reviews) AS max_reviews
+        FROM b, t GROUP BY 1, 2 ORDER BY 2""")
 
 
 base = measures_block()
@@ -366,42 +431,112 @@ curve = q("""
            median(v.month_share) FILTER (WHERE g.is_self_published) AS self_published,
            median(v.month_share) FILTER (WHERE NOT g.is_self_published) AS not_self_published
     FROM p_review_velocity v JOIN p_games g USING (app_id) GROUP BY v.month ORDER BY v.month""")
+cum_curve = q("""
+    SELECT v.month,
+           median(v.cum_month_share) AS all_games_reference,
+           median(v.cum_month_share) FILTER (WHERE g.is_self_published) AS self_published,
+           median(v.cum_month_share) FILTER (WHERE NOT g.is_self_published) AS not_self_published
+    FROM p_review_velocity v JOIN p_games g USING (app_id) GROUP BY v.month ORDER BY v.month""")
+cum_all_months = scalar("SELECT median(cum_month_share) FROM p_review_velocity")
 
 exp.h(2, "1. No filters, every measure")
 rows = [{"measure": k, "display": v[1], "raw": v[0]} for k, v in base.items()]
-rows.insert(8, {"measure": "Release multiple 2015 to 2025 (static)", "display": f"{multiple:.2f}x", "raw": multiple})
+rows.insert(5, {"measure": "Release multiple 2015 to 2025 (static)", "display": f"{multiple:.2f}x", "raw": multiple})
 rows.append({"measure": "Gini (static)", "display": f"{GINI_LITERAL:.3f}", "raw": gini_all})
-rows.append({"measure": "Velocity month share, month 0, all games reference (incl. blank is_self_published)",
-             "display": d_pct(curve.loc[0, "all_games_reference"]), "raw": curve.loc[0, "all_games_reference"]})
-exp.table(pd.DataFrame(rows), "Measure values with no filter and no slicer")
-exp.p("Median owners (all games) is 10,000 for every group because half of all games sit in the 0 - 20000 owners "
-      "bracket; this is not an error. The (10+ reviews) variants restrict to games with 10 or more reviews.")
+rows.append({"measure": "Cumulative month share, no month on the axis (median over all game-months; check month by month in section 3)",
+             "display": d_pct(cum_all_months), "raw": cum_all_months})
+rows.append({"measure": "Success rate (500+ games), no tag on the axis (equals Success rate)", "display": base["Success rate"][1],
+             "raw": base["Success rate"][0]})
+exp.table(pd.DataFrame(rows), "Measure values with no filter and no slicer (18 measures; Funnel value, the two bucket "
+                              "measures and the tag measure by category are in sections 1b, 1c and 6)")
+exp.table(text_only_block(), "Text only (no measure): numbers quoted in takeaways")
+exp.p("Success rate gap (pp) = success rate of not self-published minus self-published games, in percentage points, "
+      "games with 10+ reviews. It uses games[publishing_type], not a TRUE/FALSE test, because in DAX a blank is_self_published "
+      "equals FALSE() and would pull the 635 blank games into the not-self-published group.")
+
+exp.h(3, "1b. Funnel value (Overview funnel)")
+funnel = pd.DataFrame([{"stage": FUNNEL_STAGES[0], "funnel_value": base["Game count"][0]},
+                       {"stage": FUNNEL_STAGES[1], "funnel_value": base["KI population games"][0]},
+                       {"stage": FUNNEL_STAGES[2], "funnel_value": base["Successful games"][0]}])
+funnel["percent_of_first_stage"] = 100.0 * funnel["funnel_value"] / funnel["funnel_value"].iloc[0]
+exp.table(funnel, "Funnel value by stage (disconnected funnel_stage table)")
+
+exp.h(3, "1c. Games and reviews by review bucket (all games, no slicer)")
+bk = bucket_table()
+exp.table(bk.drop(columns="review_bucket_sort"),
+          "Share of games (bucket) and Share of reviews (bucket); shares are in percent")
+small = bk[bk["games"] < SMALL_BUCKET]
+if len(small):
+    exp.p("**ATTENTION: buckets with fewer than 20 games (not merged, to be decided by the user): "
+          + ", ".join(f"{r.bucket} ({r.games})" for r in small.itertuples()) + ".**")
+    for r in small.itertuples():
+        if r.bucket in ACCEPTED_SMALL:
+            exp.p(f"Decision for {r.bucket}: {ACCEPTED_SMALL[r.bucket]}.")
+print("\nReview buckets (all games):")
+print(bk.drop(columns="review_bucket_sort").to_string(index=False, float_format=lambda x: f"{x:,.3f}"))
+for r in small.itertuples():
+    print(f"  ATTENTION: bucket {r.bucket} has only {r.games} games (< {SMALL_BUCKET}). Not merged; "
+          + (ACCEPTED_SMALL[r.bucket] if r.bucket in ACCEPTED_SMALL else "ask the user."))
 
 check("Game count 114,003", base["Game count"][0] == 114003)
 check("Total reviews 145,319,802", base["Total reviews"][0] == 145319802)
 check("Successful games 3,320", base["Successful games"][0] == 3320)
 check("KI population 56,427", base["KI population games"][0] == 56427)
+check("Funnel is decreasing 114,003 > 56,427 > 3,320", funnel["funnel_value"].tolist() == [114003, 56427, 3320])
 check("Success rate 5.884%", round(base["Success rate"][0] * 100, 3) == 5.884)
-check("Share free 15.752%", round(base["Share free"][0] * 100, 3) == 15.752)
 check("Share invisible 50.504%", round(base["Share invisible"][0] * 100, 3) == 50.504)
-check("Median price 2.99", round(base["Median price"][0], 2) == 2.99)
 check("Top 1% share 0.794 and top 10% share 0.975", round(base["Top 1% review share"][0], 3) == 0.794
       and round(base["Top 10% review share"][0], 3) == 0.975)
 check("Release multiple 8.66", round(multiple, 2) == 8.66, f"({n_y[2025]:,} / {n_y[2015]:,})")
 check("Gini equals the literal 0.976", round(gini_all, 3) == GINI_LITERAL, f"({gini_all:.4f})")
+check("Success rate gap is 4.742 pp (9.202 minus 4.460)", round(base["Success rate gap (pp)"][0], 3) == 4.742,
+      f"({base['Success rate gap (pp)'][0]:.3f})")
 for key, col in (("all", "all_games_reference"), ("self", "self_published"), ("not", "not_self_published")):
     got = [round(float(x), 3) for x in curve[col]]
     check(f"velocity curve '{key}' equals reports/05_key_numbers.md", got == EXPECTED_CURVE[key], str(got))
+
+# review buckets
+check("review_bucket: 8 buckets, counts sum to the game count",
+      len(bk) == 8 and int(bk["games"].sum()) == base["Game count"][0], str(bk["games"].tolist()))
+check("review_bucket: no game without a bucket", scalar(
+    "SELECT count(*) FROM p_games WHERE review_bucket IS NULL OR review_bucket_sort IS NULL") == 0)
+edge_ok = all(int(r.min_reviews) >= lo and (hi is None or int(r.max_reviews) <= hi)
+              for r, (_, _, lo, hi) in zip(bk.itertuples(), BUCKETS))
+check("review_bucket: min and max total_reviews of every bucket lie inside its edges", edge_ok)
+check("review_bucket: labels and sort 1 to 8 are in the decided order",
+      bk["bucket"].tolist() == [b[0] for b in BUCKETS] and bk["review_bucket_sort"].tolist() == list(range(1, 9)))
+check("review_bucket: share of reviews sums to 100%", abs(bk["share_of_reviews_pct"].sum() - 100) < 1e-6)
+
+# cumulative velocity
+nonmono = scalar("""
+    SELECT count(*) FROM (SELECT cum_month_share - lag(cum_month_share) OVER (PARTITION BY app_id ORDER BY month) AS d
+                          FROM p_review_velocity) WHERE d < 0""")
+check("cum_month_share is non-decreasing within every game", nonmono == 0)
+check("cum_month_share at month 11 is 1 for every game with 10+ window reviews", scalar(
+    "SELECT count(*) FROM p_review_velocity WHERE month = 11 AND window_reviews >= 10 AND abs(cum_month_share - 1) > 1e-12") == 0)
+check("cum_month_share is null exactly when window_reviews < 10", scalar(
+    "SELECT count(*) FROM p_review_velocity WHERE (cum_month_share IS NULL) <> (window_reviews < 10)") == 0)
+check("cum_month_share month 0 equals month_share month 0", scalar(
+    "SELECT count(*) FROM p_review_velocity WHERE month = 0 AND abs(coalesce(cum_month_share, -1) - coalesce(month_share, -1)) > 1e-12") == 0)
+
+# helper tables
+n_ig = scalar("SELECT count(*) FROM p_indie_group")
+check("indie_group: one row per (app_id, definition)", scalar(
+    "SELECT count(*) FROM (SELECT DISTINCT app_id, definition FROM p_indie_group)") == n_ig, f"({n_ig:,} rows)")
+ig = q("SELECT definition, group_label, count(*) AS n FROM p_indie_group GROUP BY 1, 2 ORDER BY 1, 2")
+ig_map = {(r.definition, r.group_label): r.n for r in ig.itertuples()}
+check("indie_group counts: self-published 86,160 / 27,208 and Indie tag 48,532 / 34,722",
+      ig_map == {(DEFINITIONS[0], "Indie"): 86160, (DEFINITIONS[0], "Not indie"): 27208,
+                 (DEFINITIONS[1], "Indie"): 48532, (DEFINITIONS[1], "Not indie"): 34722}, str(ig_map))
+check("funnel_stage has 3 stages sorted 1 to 3", scalar("SELECT count(*) FROM p_funnel_stage") == 3 and scalar(
+    "SELECT string_agg(stage, '|' ORDER BY stage_sort) FROM p_funnel_stage") == "|".join(FUNNEL_STAGES))
 
 
 def group_table(col, label_sql=None):
     label = label_sql or f"CAST({col} AS VARCHAR)"
     return q(f"""
         SELECT coalesce({label}, 'blank') AS "group", count(*) AS games,
-               median(owners_midpoint) AS median_owners, median(total_reviews) AS median_reviews,
-               median(owners_midpoint) FILTER (WHERE ki_population) AS median_owners_10plus,
                median(total_reviews) FILTER (WHERE ki_population) AS median_reviews_10plus,
-               100 * median(pct_positive) AS median_pct_positive_pct,
                count(*) FILTER (WHERE is_success) AS successful_games,
                count(*) FILTER (WHERE ki_population) AS ki_population_games,
                100.0 * count(*) FILTER (WHERE is_success) / nullif(count(*) FILTER (WHERE ki_population), 0) AS success_rate_pct
@@ -421,35 +556,50 @@ n_vel_head_self = scalar("SELECT count(DISTINCT v.app_id) FROM p_review_velocity
 n_vel_head_not = scalar("SELECT count(DISTINCT v.app_id) FROM p_review_velocity v JOIN p_games g USING (app_id) "
                         "WHERE v.window_reviews >= 10 AND NOT g.is_self_published")
 
-exp.h(2, "2. Blank filters: games removed")
-exp.p("The Indie comparison cards and the velocity line carry a visual-level filter that drops blank values, so no "
-      "blank series or card appears. Games removed by those filters:")
+exp.h(2, "2. Blank groups: games left out")
+exp.p("Games with a blank is_self_published or a blank has_indie_tag are not in the helper table indie_group, so no blank "
+      "group appears on the Indie vs Studio charts. The cumulative line still carries a visual-level filter on "
+      "games[publishing_type] (blank unticked).")
 exp.table(pd.DataFrame([
-    {"visual": "Self-published comparison cards (is_self_published blank)", "games_removed": n_blank_self,
+    {"item": "Self-published definition: is_self_published blank (not in indie_group)", "games_left_out": n_blank_self,
      "of_games": base["Game count"][0]},
-    {"visual": "Indie tag comparison cards (has_indie_tag blank, untagged games)", "games_removed": n_blank_tag,
+    {"item": "Indie tag definition: has_indie_tag blank, untagged games (not in indie_group)", "games_left_out": n_blank_tag,
      "of_games": base["Game count"][0]},
-    {"visual": "Velocity line, all full-window games (is_self_published blank)", "games_removed": n_vel_blank,
+    {"item": "Cumulative line, all full-window games (is_self_published blank)", "games_left_out": n_vel_blank,
      "of_games": n_vel_games},
-    {"visual": "Velocity line, headline population (10+ reviews in the 12 months; blank removed)",
-     "games_removed": n_vel_head_blank, "of_games": n_vel_head},
-]), "Games removed by the blank filters")
-exp.p(f"Velocity line population after the filter: {n_vel_head_self:,} self-published and {n_vel_head_not:,} "
+    {"item": "Cumulative line, headline population (10+ reviews in the 12 months; blank removed)",
+     "games_left_out": n_vel_head_blank, "of_games": n_vel_head},
+]), "Games left out")
+exp.p(f"Cumulative line population after the filter: {n_vel_head_self:,} self-published and {n_vel_head_not:,} "
       "not self-published games (step 4 reports 14,154 and 7,165).")
 check("velocity headline population is 14,154 self-published and 7,165 not", n_vel_head_self == 14154
       and n_vel_head_not == 7165)
 
-exp.h(2, "3. Self-published (visual-level filter keeps True and False; the blank row is shown for reference only)")
-exp.table(group_table("is_self_published"), "Comparison cards, self-published vs not")
-exp.p("Cards on the page use the (10+ reviews) medians (median_owners_10plus, median_reviews_10plus) and the "
-      "success rate (ki_population_games is its denominator).")
-exp.table(curve.rename(columns={"month": "month"}), "Velocity month share (median per-game share of window reviews), "
-                                                    "games with 10+ reviews in the 12 months")
+exp.h(2, "3. Indie vs Studio: both definitions side by side")
+ind = q("""
+    SELECT i.definition, i.group_label AS "group", count(*) AS games,
+           count(*) FILTER (WHERE g.ki_population) AS ki_population_games,
+           count(*) FILTER (WHERE g.is_success) AS successful_games,
+           100.0 * count(*) FILTER (WHERE g.is_success) / nullif(count(*) FILTER (WHERE g.ki_population), 0) AS success_rate_pct,
+           median(g.total_reviews) FILTER (WHERE g.ki_population) AS median_reviews_10plus
+    FROM p_indie_group i JOIN p_games g USING (app_id) GROUP BY 1, 2 ORDER BY 1 DESC, 2""")
+exp.table(ind, "Clustered columns: success rate and median reviews (10+ reviews) by definition and group "
+               "(success_rate_pct is the first chart, median_reviews_10plus the second)")
+exp.table(group_table("is_self_published"), "Reference: is_self_published groups including the blank row (not charted)")
+ind_get = {(r.definition, r.group): r for r in ind.itertuples()}
+check("indie comparison: success rates 4.460 / 9.202 (self-published) and 4.993 / 7.160 (Indie tag)",
+      [round(ind_get[(DEFINITIONS[0], "Indie")].success_rate_pct, 3), round(ind_get[(DEFINITIONS[0], "Not indie")].success_rate_pct, 3),
+       round(ind_get[(DEFINITIONS[1], "Indie")].success_rate_pct, 3), round(ind_get[(DEFINITIONS[1], "Not indie")].success_rate_pct, 3)]
+      == [4.460, 9.202, 4.993, 7.160])
+check("indie comparison: median reviews 46 / 129 (self-published) and 55 / 68 (Indie tag)",
+      [ind_get[(DEFINITIONS[0], "Indie")].median_reviews_10plus, ind_get[(DEFINITIONS[0], "Not indie")].median_reviews_10plus,
+       ind_get[(DEFINITIONS[1], "Indie")].median_reviews_10plus, ind_get[(DEFINITIONS[1], "Not indie")].median_reviews_10plus]
+      == [46, 129, 55, 68])
+exp.table(cum_curve, "Cumulative month share: median per-game cumulative share of first-year reviews, games with 10+ "
+                     "reviews in the 12 months (the line chart; month 11 is 100% by construction)")
+exp.table(curve, "Reference: non-cumulative month share (step 4 curve; the old line, no longer charted)")
 
-exp.h(2, "4. Indie tag (visual-level filter keeps True and False; untagged games are blank)")
-exp.table(group_table("has_indie_tag"), "Comparison cards, Indie tag vs no Indie tag")
-
-exp.h(2, "5. Success rate by price band")
+exp.h(2, "4. Success rate by price band")
 bands = q("""
     SELECT price_band, price_band_sort, count(*) AS games, count(*) FILTER (WHERE ki_population) AS ki_population_games,
            count(*) FILTER (WHERE is_success) AS successful_games,
@@ -457,33 +607,76 @@ bands = q("""
     FROM p_games GROUP BY 1, 2 ORDER BY 2""")
 best = bands.sort_values("success_rate_pct", ascending=False).iloc[0]
 bands["highlight"] = np.where(bands["price_band"] == best["price_band"], "teal", "")
-exp.table(bands.drop(columns="price_band_sort"), "Success rate by price band (bar chart)")
+exp.table(bands.drop(columns="price_band_sort"),
+          "Overview column (games, all games) and What predicts success column (success_rate_pct)")
 exp.p(f"Highest success rate: **{best['price_band']}** ({best['success_rate_pct']:.1f}%). This is the one bar to colour "
-      "teal; all other bars are navy.")
+      "teal on the success-rate chart; all other bars are navy.")
 check(f"highest success-rate price band is {EXPECTED_HIGHLIGHT_BAND} (named in the build guide)",
       best["price_band"] == EXPECTED_HIGHLIGHT_BAND, f"(found {best['price_band']})")
 
-exp.h(2, "5b. Success rate by release era (ki_population only)")
+exp.h(2, "5. Success rate by release era (ki_population only)")
 era = q("""
     SELECT release_era, release_era_sort, count(*) FILTER (WHERE ki_population) AS ki_population_games,
            count(*) FILTER (WHERE is_success) AS successful_games,
            100.0 * count(*) FILTER (WHERE is_success) / nullif(count(*) FILTER (WHERE ki_population), 0) AS success_rate_pct
     FROM p_games GROUP BY 1, 2 ORDER BY 2""")
-exp.table(era.drop(columns="release_era_sort"), "Success rate by release era (table under the price band bar)")
+exp.table(era.drop(columns="release_era_sort"), "Success rate by release era (table under the price band column)")
 exp.p("release_era is not a Key Influencers explain-by field (owners are cumulative, the pre-2012 catalogue was curated "
       "and only surviving old games reach 10 or more reviews); it is shown as a table with the note: Older games have "
       "had more time to gather owners and were released into a curated store.")
 
 exp.h(2, "6. Genres and tags")
 gen = q(f"""
-    SELECT gg.genre, count(*) AS games,
-           median(g.total_reviews) FILTER (WHERE g.ki_population) AS median_reviews_10plus,
-           100 * median(g.pct_positive) AS median_pct_positive_pct,
+    SELECT gg.genre, count(*) AS games, count(*) FILTER (WHERE g.ki_population) AS ki_population_games,
+           count(*) FILTER (WHERE g.is_success) AS successful_games,
            100.0 * count(*) FILTER (WHERE g.is_success) / nullif(count(*) FILTER (WHERE g.ki_population), 0) AS success_rate_pct
     FROM p_game_genre gg JOIN p_games g USING (app_id) GROUP BY 1 ORDER BY games DESC, genre LIMIT {TOP_GENRES}""")
-exp.table(gen, f"Top {TOP_GENRES} genres by game count (bar and matrix; a game counts under each of its genres)")
-tags = q(f"SELECT tag, count(DISTINCT app_id) AS games FROM p_game_tag GROUP BY 1 ORDER BY games DESC, tag LIMIT {TOP_TAGS}")
-exp.table(tags, f"Top {TOP_TAGS} tags by game count")
+exp.table(gen, f"Scatter: top {TOP_GENRES} genres by game count (x = games, y = success_rate_pct; a game counts under each "
+               "of its genres)")
+check("the 15 scatter genres equal the planned list", gen["genre"].tolist() == EXPECTED_SCATTER_GENRES, str(gen["genre"].tolist()))
+tag_all = q("""
+    SELECT t.tag, bool_or(t.is_opinion_tag) AS is_opinion_tag, count(DISTINCT g.app_id) AS games,
+           count(DISTINCT g.app_id) FILTER (WHERE g.ki_population) AS ki_population_games,
+           count(DISTINCT g.app_id) FILTER (WHERE g.is_success) AS successful_games
+    FROM p_game_tag t JOIN p_games g USING (app_id) GROUP BY 1""")
+tag_all["success_rate_pct"] = 100.0 * tag_all["successful_games"] / tag_all["ki_population_games"].where(tag_all["ki_population_games"] > 0)
+tag_qual = tag_all[tag_all["ki_population_games"] >= MIN_TAG_GAMES].sort_values(
+    ["success_rate_pct", "tag"], ascending=[False, True]).reset_index(drop=True)
+tag_qual["rank_with_opinion_tags"] = range(1, len(tag_qual) + 1)
+tag_q = tag_qual[~tag_qual["is_opinion_tag"]].reset_index(drop=True)
+tag_top = tag_q.head(TOP_TAGS).drop(columns="is_opinion_tag").copy()
+tag_top.insert(0, "rank", range(1, len(tag_top) + 1))
+exp.table(tag_top, f"Tag bar: top {TOP_TAGS} tags by success rate among tags with {MIN_TAG_GAMES}+ games in ki_population, "
+                   "opinion tags excluded (tooltip: ki_population_games and games; rank_with_opinion_tags is the rank "
+                   "before the exclusion)")
+exp.p(f"Tags with {MIN_TAG_GAMES}+ games in ki_population: {len(tag_qual):,} of {len(tag_all):,} tags; "
+      f"{int(tag_qual['is_opinion_tag'].sum())} of them are opinion tags, leaving {len(tag_q):,}.")
+excluded = tag_all[tag_all["is_opinion_tag"]].merge(
+    tag_qual[["tag", "rank_with_opinion_tags"]], on="tag", how="left").sort_values("success_rate_pct", ascending=False)
+excluded = excluded.drop(columns="is_opinion_tag").rename(columns={"rank_with_opinion_tags": "rank_among_500plus_tags"})
+exp.table(excluded, "Opinion tags flagged in game_tag[is_opinion_tag] (players apply them to games that already succeeded; "
+                    "decided). rank_among_500plus_tags is blank for tags below the 500-game threshold, which cannot reach "
+                    "the bar anyway")
+exp.p("Moddable stays on the bar (decided) but partly reflects popularity, since mod communities form around successful "
+      "games.")
+print(f"\nTag bar: {len(tag_qual):,} of {len(tag_all):,} tags have {MIN_TAG_GAMES}+ games with 10+ reviews; "
+      f"{int(tag_qual['is_opinion_tag'].sum())} opinion tags excluded. Top {TOP_TAGS}:")
+print(tag_top.to_string(index=False, float_format=lambda x: f"{x:,.3f}"))
+print("Excluded opinion tags:")
+print(excluded.to_string(index=False, float_format=lambda x: f"{x:,.3f}"))
+present = {t.strip().lower() for t in tag_all["tag"]}
+absent = [t for t in OPINION_TAGS if t.lower() not in present]
+n_flag_tags = int(tag_all["is_opinion_tag"].sum())
+check("opinion tags: every listed tag exists in game_tag and is flagged", not absent and n_flag_tags == len(OPINION_TAGS),
+      f"({n_flag_tags} flagged; absent: {absent or 'none'})")
+check("opinion tags: none is in the recomputed top 15", not tag_top["tag"].isin(tag_all.loc[tag_all["is_opinion_tag"], "tag"]).any())
+check("opinion tags: top 15 equals the list expected from the user decision", tag_top["tag"].tolist() == EXPECTED_TOP_TAGS,
+      str(tag_top["tag"].tolist()))
+check(f"at least {TOP_TAGS} non-opinion tags have {MIN_TAG_GAMES}+ games in ki_population", len(tag_q) >= TOP_TAGS,
+      f"({len(tag_q):,} tags)")
+if len(tag_q) > TOP_TAGS:
+    tie = round(tag_q.iloc[TOP_TAGS - 1]["success_rate_pct"], 9) == round(tag_q.iloc[TOP_TAGS]["success_rate_pct"], 9)
+    check("tag bar: rank 15 and rank 16 do not tie (a tie would show 16 bars in Power BI)", not tie)
 
 exp.h(2, "7. By release year")
 yr = q("""
@@ -496,27 +689,39 @@ yr = q("""
            100 * sum(total_reviews) FILTER (WHERE rk <= ceil(round(n * 0.01, 9))) / nullif(sum(total_reviews), 0) AS top_1pct_share_pct,
            100 * sum(total_reviews) FILTER (WHERE rk <= ceil(round(n * 0.10, 9))) / nullif(sum(total_reviews), 0) AS top_10pct_share_pct
     FROM r GROUP BY release_year ORDER BY release_year""")
-exp.table(yr, "Per release year (releases chart, market line, top 1% line); matches reports/05_key_numbers.md")
+exp.table(yr, "Per release year (combo chart: releases and share_invisible_pct; top 1% line; median_pct_positive_pct is "
+              "takeaway text only); matches reports/05_key_numbers.md")
 check("2025 top 1% share 87.8% and 2024 median pct_positive 87.5%",
       round(yr.loc[yr.release_year == 2025, "top_1pct_share_pct"].iloc[0], 1) == 87.8
       and round(yr.loc[yr.release_year == 2024, "median_pct_positive_pct"].iloc[0], 1) == 87.5)
+bk_year = q("""
+    SELECT release_year, review_bucket, review_bucket_sort, count(*) AS games,
+           100.0 * count(*) / sum(count(*)) OVER (PARTITION BY release_year) AS share_of_year_pct
+    FROM p_games GROUP BY 1, 2, 3 ORDER BY 1, 3""")
+wide = bk_year.pivot(index="release_year", columns="review_bucket", values="share_of_year_pct").reindex(
+    columns=[b[0] for b in BUCKETS]).fillna(0.0).reset_index()
+exp.table(wide, "100% stacked column: share of each release year's games by review bucket (percent)")
 
 exp.h(2, "8. Slicer spot checks (release-year range, pooled over the selected years)")
 for lo, hi in SPOT_RANGES:
-    mb = measures_block(f"release_year BETWEEN {lo} AND {hi}")
+    where = f"release_year BETWEEN {lo} AND {hi}"
+    mb = measures_block(where)
     exp.table(pd.DataFrame([{"measure": k, "display": v[1], "raw": v[0]} for k, v in mb.items()]),
               f"Release years {lo} to {hi}")
+    exp.table(text_only_block(where), f"Text only, release years {lo} to {hi}")
+    b2 = bucket_table(where)
+    exp.table(b2.drop(columns="review_bucket_sort"), f"Share of games (bucket) and Share of reviews (bucket), release "
+                                                     f"years {lo} to {hi}")
 exp.p("Top 1% and top 10% review share are computed within the selected games (n = games in the selected range), not "
-      "per year. They equal the per-year values in section 7 when one year is selected.")
+      "per year. They equal the per-year values in section 7 when one year is selected. The 500-game threshold of the "
+      "tag bar is evaluated inside the selected years, so the tag list changes with the slicer.")
 
 exp.h(2, "9. Static visuals (do not follow the slicer; label: all games, 2005 to 2025)")
 exp.table(pd.DataFrame([
     {"visual": "Gini card", "expected": f"{GINI_LITERAL:.3f}"},
     {"visual": "Release multiple card (2025 / 2015)", "expected": f"{multiple:.2f}x ({n_y[2025]:,} / {n_y[2015]:,})"},
-    {"visual": "Pareto curve, top 1% of games", "expected": d_pct(scalar(
-        "SELECT cum_review_share FROM p_pareto_curve WHERE game_permille = 10"))},
-    {"visual": "Pareto curve, top 10% of games", "expected": d_pct(scalar(
-        "SELECT cum_review_share FROM p_pareto_curve WHERE game_permille = 100"))},
+    {"visual": "Overview funnel and price band column (no slicer on the page)",
+     "expected": f"{base['Game count'][1]} > {base['KI population games'][1]} > {base['Successful games'][1]}"},
 ]))
 exp.write(EXP)
 
@@ -558,15 +763,32 @@ mq.write(MQ)
 # ---------------------------------------------------------------------------
 stage("report")
 rep = Doc()
-rep.p("# Step 6: Power BI data package")
+rep.p("# Step 6 (revised in step 7): Power BI data package")
 rep.p(f"Generated {datetime.now():%Y-%m-%d %H:%M}. Output folder: powerbi/data (output/ is untouched). Parquet is "
       "snappy-compressed; CSV is UTF-8, comma, ISO dates, TRUE/FALSE booleans, nulls empty.")
 rep.table(files_df, "Files written (sizes in MB)")
 rep.p(f"Genre flags (top {N_GENRE_FLAGS} by game count): " + ", ".join(f"{c} ({g})" for g, c in flag_cols) + ".")
 rep.p("Columns added to games: release_era, release_era_sort, platform_count, language_band, language_band_sort, "
-      "price_band_sort, ki_population, the ten genre flags, publishing_type (helper: legend and card labels) and "
-      "review_sort_key (helper: exact top 1% and top 10% shares). Added to review_velocity: window_reviews and "
-      "month_share (null when window_reviews < 10). pareto_curve: game_percentile, cum_review_share, game_permille.")
+      "price_band_sort, ki_population, the ten genre flags, publishing_type (helper: legend and card labels), "
+      "review_sort_key (helper: exact top 1% and top 10% shares) and, from step 7, review_bucket and "
+      "review_bucket_sort. Added to review_velocity: window_reviews, month_share (null when window_reviews < 10) and, "
+      "from step 7, cum_month_share (running share of the 12-month window reviews, same null rule). New tables "
+      "(step 7): funnel_stage (stage, stage_sort; disconnected) and indie_group (app_id, definition, group_label; one row "
+      "per game and definition, blank is_self_published and blank has_indie_tag left out). pareto_curve is still written "
+      "(game_percentile, cum_review_share, game_permille) but no longer loaded: the Pareto visual was removed in step 7.")
+rep.table(bk.drop(columns="review_bucket_sort"), "Review buckets (all games): games, share of games, reviews, share of "
+                                                 "reviews, min and max total_reviews")
+if len(small):
+    rep.p("**ATTENTION: buckets with fewer than 20 games, never merged: "
+          + ", ".join(f"{r.bucket} ({r.games})" for r in small.itertuples()) + ".**")
+    for r in small.itertuples():
+        rep.p(f"Decision for {r.bucket}: " + ACCEPTED_SMALL.get(r.bucket, "open, ask the user") + ".")
+else:
+    rep.p("No review bucket has fewer than 20 games; no bucket was merged.")
+rep.p(f"Tag bar: {len(tag_qual):,} of {len(tag_all):,} tags have {MIN_TAG_GAMES}+ games in ki_population; "
+      f"{int(tag_qual['is_opinion_tag'].sum())} of them are opinion tags (flagged in game_tag[is_opinion_tag], excluded "
+      f"from the bar: {', '.join(OPINION_TAGS)}). The top {TOP_TAGS} of the remaining {len(tag_q):,} by success rate are "
+      "listed in powerbi/expected_values.md, section 6.")
 rep.table(pd.DataFrame([{"check": d, "result": "pass" if ok else "FAIL", "detail": det} for d, ok, det in checks]),
           "Checks")
 peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6

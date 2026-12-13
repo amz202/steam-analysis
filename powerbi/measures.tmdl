@@ -16,14 +16,6 @@ createOrReplace
 			formatString: #,0
 			displayFolder: 1 Overview
 
-		measure 'Median price' = MEDIAN(games[price])
-			formatString: \$#,0.00
-			displayFolder: 1 Overview
-
-		measure 'Share free' = DIVIDE(CALCULATE([Game count], games[price_band] = "Free"), [Game count])
-			formatString: 0.0%
-			displayFolder: 1 Overview
-
 		measure 'Share invisible' = DIVIDE(CALCULATE([Game count], games[is_invisible] = TRUE()), [Game count])
 			formatString: 0.0%
 			displayFolder: 1 Overview
@@ -32,9 +24,25 @@ createOrReplace
 			formatString: #,0
 			displayFolder: 1 Overview
 
-		measure 'Median pct positive' = MEDIAN(games[pct_positive])
-			formatString: 0.0%
-			displayFolder: 2 Market over time
+		measure 'Games (card)' = FORMAT([Game count], "#,0")
+			displayFolder: 1 Overview
+
+		measure 'Total reviews (card)' = FORMAT([Total reviews], "#,0")
+			displayFolder: 1 Overview
+
+		measure 'Successful games (card)' = FORMAT([Successful games], "#,0")
+			displayFolder: 1 Overview
+
+		measure 'Funnel value' = ```
+				SWITCH(
+				    SELECTEDVALUE(funnel_stage[stage]),
+				    "All games", [Game count],
+				    "Games with 10+ reviews", [KI population games],
+				    "Successful games", [Successful games]
+				)
+				```
+			formatString: #,0
+			displayFolder: 1 Overview
 
 		measure 'Release multiple 2015 to 2025' = ```
 				DIVIDE(
@@ -45,20 +53,13 @@ createOrReplace
 			formatString: 0.00\x
 			displayFolder: 2 Market over time
 
-		measure 'Median owners' = MEDIAN(games[owners_midpoint])
-			formatString: #,0
-			displayFolder: 3 Genres and tags
-
-		measure 'Median reviews' = MEDIAN(games[total_reviews])
-			formatString: #,0
-			displayFolder: 3 Genres and tags
-
-		measure 'Median owners (10+ reviews)' = CALCULATE(MEDIAN(games[owners_midpoint]), games[ki_population] = TRUE())
-			formatString: #,0
-			displayFolder: 3 Genres and tags
-
-		measure 'Median reviews (10+ reviews)' = CALCULATE(MEDIAN(games[total_reviews]), games[ki_population] = TRUE())
-			formatString: #,0
+		measure 'Success rate (500+ games)' = ```
+				VAR minGames = 500
+				VAR isOpinion = SELECTEDVALUE(game_tag[is_opinion_tag]) = TRUE()
+				RETURN
+				    IF(NOT isOpinion && [KI population games] >= minGames, [Success rate])
+				```
+			formatString: 0.0%
 			displayFolder: 3 Genres and tags
 
 		measure 'Share self-published' = ```
@@ -70,7 +71,20 @@ createOrReplace
 			formatString: 0.0%
 			displayFolder: 4 Indie vs Studio
 
-		measure 'Velocity month share' = MEDIAN(review_velocity[month_share])
+		measure 'Success rate gap (pp)' = ```
+				VAR notSelf = CALCULATE([Success rate], games[publishing_type] = "Not self-published")
+				VAR selfPub = CALCULATE([Success rate], games[publishing_type] = "Self-published")
+				RETURN
+				    (notSelf - selfPub) * 100
+				```
+			formatString: 0.0" pp"
+			displayFolder: 4 Indie vs Studio
+
+		measure 'Median reviews (10+ reviews)' = CALCULATE(MEDIAN(games[total_reviews]), games[ki_population] = TRUE())
+			formatString: #,0
+			displayFolder: 4 Indie vs Studio
+
+		measure 'Cumulative month share' = MEDIAN(review_velocity[cum_month_share])
 			formatString: 0.0%
 			displayFolder: 4 Indie vs Studio
 
@@ -104,6 +118,24 @@ createOrReplace
 
 		measure 'Gini (static)' = 0.976
 			formatString: 0.000
+			displayFolder: 6 Long tail
+
+		measure 'Share of games (bucket)' = ```
+				DIVIDE(
+				    [Game count],
+				    CALCULATE([Game count], REMOVEFILTERS(games[review_bucket], games[review_bucket_sort]))
+				)
+				```
+			formatString: 0.0%
+			displayFolder: 6 Long tail
+
+		measure 'Share of reviews (bucket)' = ```
+				DIVIDE(
+				    [Total reviews],
+				    CALCULATE([Total reviews], REMOVEFILTERS(games[review_bucket], games[review_bucket_sort]))
+				)
+				```
+			formatString: 0.0%
 			displayFolder: 6 Long tail
 
 		partition _Measures = m

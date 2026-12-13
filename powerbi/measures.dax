@@ -1,55 +1,60 @@
-// Manual entry fallback. Same 19 measures as measures.tmdl.
+// Manual entry fallback. Same 21 measures as measures.tmdl (step 7 design).
 // For each block: Home > New measure, paste the line(s), press Enter. Then set Format and Home table as listed.
 // Create a table first for the measures: Home > Enter data > name it _Measures > Load (one empty column is fine; hide it).
 // Select each measure, Measure tools > Home table = _Measures, Format as shown, and type the Display folder in
 // Model view > Properties > Display folder.
-//
+// Order matters only for the Format notes: Funnel value uses [KI population games] and [Successful games]; create all, then check.
+
 // Display folder "1 Overview"
 
 Game count = COUNTROWS(games)
 // Format: Whole number, thousands separator (#,0)
 
 Total reviews = SUM(games[total_reviews])
-// Format: #,0
-
-Median price = MEDIAN(games[price])
-// Format: Currency, $ English (United States), 2 decimals
-
-Share free = DIVIDE(CALCULATE([Game count], games[price_band] = "Free"), [Game count])
-// Format: Percentage, 1 decimal
+// Format: Whole number, thousands separator (#,0)
 
 Share invisible = DIVIDE(CALCULATE([Game count], games[is_invisible] = TRUE()), [Game count])
 // Format: Percentage, 1 decimal
 
 Successful games = CALCULATE([Game count], games[is_success] = TRUE())
-// Format: #,0
+// Format: Whole number, thousands separator (#,0)
+
+Funnel value =
+SWITCH(
+    SELECTEDVALUE(funnel_stage[stage]),
+    "All games", [Game count],
+    "Games with 10+ reviews", [KI population games],
+    "Successful games", [Successful games]
+)
+// Disconnected table funnel_stage: no relationship on purpose. With a stage on the axis it returns that stage's count; without a stage (SELECTEDVALUE blank) it is blank.
+// Format: Whole number, thousands separator (#,0)
+
+Games (card) = FORMAT([Game count], "#,0")
+Total reviews (card) = FORMAT([Total reviews], "#,0")
+Successful games (card) = FORMAT([Successful games], "#,0")
+// Text versions for the Overview cards, so the full number shows instead of 114K. No format needed.
 
 // Display folder "2 Market over time"
-
-Median pct positive = MEDIAN(games[pct_positive])
-// pct_positive is blank for games with fewer than 10 reviews, so only games with 10+ reviews count.
-// Format: Percentage, 1 decimal
 
 Release multiple 2015 to 2025 =
 DIVIDE(
     CALCULATE([Game count], REMOVEFILTERS(games), games[release_year] = 2025),
     CALCULATE([Game count], REMOVEFILTERS(games), games[release_year] = 2015)
 )
-// Static: all games, 2005 to 2025. Ignores the slicer. Format: 0.00x (custom format string: 0.00\x)
+// Static: all games, 2005 to 2025. Ignores the slicer.
+// Format: custom format string 0.00\x (shows 8.66x)
 
 // Display folder "3 Genres and tags"
 
-Median owners = MEDIAN(games[owners_midpoint])
-// Format: #,0
-
-Median reviews = MEDIAN(games[total_reviews])
-// Format: #,0
-
-Median owners (10+ reviews) = CALCULATE(MEDIAN(games[owners_midpoint]), games[ki_population] = TRUE())
-// Format: #,0
-
-Median reviews (10+ reviews) = CALCULATE(MEDIAN(games[total_reviews]), games[ki_population] = TRUE())
-// Format: #,0
+Success rate (500+ games) =
+VAR minGames = 500
+VAR isOpinion = SELECTEDVALUE(game_tag[is_opinion_tag]) = TRUE()
+RETURN
+    IF(NOT isOpinion && [KI population games] >= minGames, [Success rate])
+// Tag bar only: Top N filter on this measure. Blank for opinion tags (game_tag[is_opinion_tag] = TRUE: players apply them
+// to games that already succeeded) and for tags with fewer than 500 games with 10+ reviews, so neither can enter the top 15.
+// The 500 is evaluated inside the selected years. Needs game_tag[tag] on the axis (one tag per row).
+// Format: Percentage, 1 decimal
 
 // Display folder "4 Indie vs Studio"
 
@@ -58,16 +63,28 @@ DIVIDE(
     CALCULATE([Game count], games[is_self_published] = TRUE()),
     COUNTA(games[is_self_published])
 )
-// Denominator: games with a non-blank is_self_published. Format: Percentage, 1 decimal
+// Denominator: games with a non-blank is_self_published.
+// Format: Percentage, 1 decimal
 
-Velocity month share = MEDIAN(review_velocity[month_share])
-// Median per-game share of the 12-month window reviews (step 4 normalised curve).
-// month_share is blank unless the game has 10+ reviews in its window. Format: Percentage, 1 decimal
+Success rate gap (pp) =
+VAR notSelf = CALCULATE([Success rate], games[publishing_type] = "Not self-published")
+VAR selfPub = CALCULATE([Success rate], games[publishing_type] = "Self-published")
+RETURN
+    (notSelf - selfPub) * 100
+// Not self-published minus self-published, percentage points, games with 10+ reviews. Uses games[publishing_type] (text), not = FALSE(): in DAX a blank equals FALSE() and the 635 blank games would join the not self-published group.
+// Format: custom format string 0.0" pp" (shows 4.7 pp)
+
+Median reviews (10+ reviews) = CALCULATE(MEDIAN(games[total_reviews]), games[ki_population] = TRUE())
+// Format: Whole number, thousands separator (#,0)
+
+Cumulative month share = MEDIAN(review_velocity[cum_month_share])
+// Median per-game cumulative share of the 12-month window reviews; blank unless the game has 10+ reviews in its window. Put review_velocity[month] on the axis; month 11 is 100% by construction.
+// Format: Percentage, 1 decimal
 
 // Display folder "5 What predicts success"
 
 KI population games = CALCULATE([Game count], games[ki_population] = TRUE())
-// Format: #,0
+// Format: Whole number, thousands separator (#,0)
 
 Success rate = DIVIDE([Successful games], [KI population games])
 // Format: Percentage, 1 decimal
@@ -80,7 +97,8 @@ VAR k = CEILING(ROUND(n * 0.01, 9), 1)
 VAR topGames = TOPN(k, games, games[review_sort_key], DESC)
 RETURN
     DIVIDE(SUMX(topGames, games[total_reviews]), SUM(games[total_reviews]))
-// Follows the slicer: top 1% of the games in the selected years, pooled. Format: Percentage, 1 decimal
+// Follows the slicer: top 1% of the games in the selected years, pooled.
+// Format: Percentage, 1 decimal
 
 Top 10% review share =
 VAR n = COUNTROWS(games)
@@ -91,4 +109,21 @@ RETURN
 // Format: Percentage, 1 decimal
 
 Gini (static) = 0.976
-// Literal from reports/05_key_numbers.md (all games, 2005 to 2025). Does not follow the slicer. Format: 0.000
+// Literal from reports/05_key_numbers.md (all games, 2005 to 2025). Does not follow the slicer.
+// Format: 0.000
+
+Share of games (bucket) =
+DIVIDE(
+    [Game count],
+    CALCULATE([Game count], REMOVEFILTERS(games[review_bucket], games[review_bucket_sort]))
+)
+// Denominator ignores the review bucket (and its sort-by column, which would otherwise keep filtering) but respects the release-year slicer (REMOVEFILTERS on the two bucket columns only).
+// Format: Percentage, 1 decimal
+
+Share of reviews (bucket) =
+DIVIDE(
+    [Total reviews],
+    CALCULATE([Total reviews], REMOVEFILTERS(games[review_bucket], games[review_bucket_sort]))
+)
+// Same denominator rule as Share of games (bucket).
+// Format: Percentage, 1 decimal
