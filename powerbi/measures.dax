@@ -1,4 +1,4 @@
-// Manual entry fallback. Same 21 measures as measures.tmdl (step 7 design).
+// Manual entry fallback. Same 24 measures as measures.tmdl (step 7 design).
 // For each block: Home > New measure, paste the line(s), press Enter. Then set Format and Home table as listed.
 // Create a table first for the measures: Home > Enter data > name it _Measures > Load (one empty column is fine; hide it).
 // Select each measure, Measure tools > Home table = _Measures, Format as shown, and type the Display folder in
@@ -43,6 +43,17 @@ DIVIDE(
 )
 // Static: all games, 2005 to 2025. Ignores the slicer.
 // Format: custom format string 0.00\x (shows 8.66x)
+
+Releases = COUNTROWS(games)
+// Format: Whole number, thousands separator (#,0)
+
+Releases PY = CALCULATE([Releases], SAMEPERIODLASTYEAR('calendar'[date]))
+// Time intelligence: releases in the same period one year earlier. Needs 'calendar' marked as the date table.
+// Format: Whole number, thousands separator (#,0)
+
+Releases YoY % = DIVIDE([Releases] - [Releases PY], [Releases PY])
+// Year-over-year change in releases.
+// Format: Percentage, 1 decimal
 
 // Display folder "3 Genres and tags"
 

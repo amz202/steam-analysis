@@ -53,6 +53,18 @@ createOrReplace
 			formatString: 0.00\x
 			displayFolder: 2 Market over time
 
+		measure Releases = COUNTROWS(games)
+			formatString: #,0
+			displayFolder: 2 Market over time
+
+		measure 'Releases PY' = CALCULATE([Releases], SAMEPERIODLASTYEAR('calendar'[date]))
+			formatString: #,0
+			displayFolder: 2 Market over time
+
+		measure 'Releases YoY %' = DIVIDE([Releases] - [Releases PY], [Releases PY])
+			formatString: 0.0%
+			displayFolder: 2 Market over time
+
 		measure 'Success rate (500+ games)' = ```
 				VAR minGames = 500
 				VAR isOpinion = SELECTEDVALUE(game_tag[is_opinion_tag]) = TRUE()
